@@ -17,11 +17,17 @@ interface DriveEnv {
   rootFolderId: string;
 }
 
+function normalizeDriveFolderId(raw: string): string {
+  const trimmed = raw.trim();
+  const match = trimmed.match(/\/folders\/([a-zA-Z0-9_-]+)/);
+  return match ? match[1] : trimmed;
+}
+
 function getDriveEnv(): DriveEnv | null {
   const clientId = process.env.GOOGLE_CLIENT_ID?.trim() || "";
   const clientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim() || "";
   const refreshToken = process.env.GOOGLE_REFRESH_TOKEN?.trim() || "";
-  const rootFolderId = process.env.GOOGLE_DRIVE_FOLDER_ID?.trim() || "";
+  const rootFolderId = normalizeDriveFolderId(process.env.GOOGLE_DRIVE_FOLDER_ID || "");
 
   if (!clientId || !clientSecret || !refreshToken || !rootFolderId) {
     return null;
