@@ -1,10 +1,15 @@
 "use client";
 
 import { useRef, useState, type ReactNode } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { QrCode, X } from "lucide-react";
-import { QRCodeCard } from "@/components/QRCodeCard";
 import { wedding, formatDate } from "@/lib/brand";
+
+const QRCodeCard = dynamic(
+  () => import("@/components/QRCodeCard").then((mod) => mod.QRCodeCard),
+  { ssr: false }
+);
 
 export function StationeryDialog({ trigger, label, children, className }: {
   trigger: ReactNode;

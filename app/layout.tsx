@@ -20,5 +20,28 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
-  return <html lang="en"><body>{children}</body></html>;
+  return (
+    <html lang="en">
+      <head>
+        <link rel="preconnect" href="https://ocyyiceylxrmuezpfkyl.supabase.co" crossOrigin="anonymous" />
+        <link
+          rel="preload"
+          as="image"
+          href="/images/meadow-sm.avif"
+          type="image/avif"
+          media="(max-width: 700px)"
+          fetchPriority="high"
+        />
+        <link
+          rel="preload"
+          as="image"
+          href="/images/meadow-lg.avif"
+          type="image/avif"
+          media="(min-width: 701px)"
+          fetchPriority="high"
+        />
+      </head>
+      <body>{children}</body>
+    </html>
+  );
 }

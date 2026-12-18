@@ -7,17 +7,29 @@ const DEFAULT_SUPABASE_ANON_KEY = "sb_publishable_uUkIKmAaeqyBRlCyrgr6Vw_3mkBvE0
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || DEFAULT_SUPABASE_URL;
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || DEFAULT_SUPABASE_ANON_KEY;
 
+let browserClient: ReturnType<typeof createSupabaseClient<Database>> | null = null;
+
 export function createClient() {
+  if (typeof window !== "undefined" && browserClient) {
+    return browserClient;
+  }
+
   const url = supabaseUrl && supabaseUrl.trim() !== "" ? supabaseUrl : DEFAULT_SUPABASE_URL;
   const key = supabaseAnonKey && supabaseAnonKey.trim() !== "" ? supabaseAnonKey : DEFAULT_SUPABASE_ANON_KEY;
 
-  return createSupabaseClient<Database>(url, key, {
+  const client = createSupabaseClient<Database>(url, key, {
     auth: {
       persistSession: true,
       autoRefreshToken: true,
       detectSessionInUrl: true,
     },
   });
+
+  if (typeof window !== "undefined") {
+    browserClient = client;
+  }
+
+  return client;
 }
 
 /**

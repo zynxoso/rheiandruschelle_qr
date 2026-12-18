@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Download, Copy, Check, Printer } from "lucide-react";
-import { generateQRCodeDataUrl, getEventGuestUrl } from "@/lib/qr/generate";
+import { generateQRCodeDataUrl, generateQRCodeSvgDataUrl, getEventGuestUrl } from "@/lib/qr/generate";
 import { formatDate, gardenTheme, wedding } from "@/lib/brand";
 
 interface QRCodeCardProps {
@@ -21,11 +21,40 @@ export function QRCodeCard({
   const [qrDataUrl, setQrDataUrl] = useState("");
   const [copied, setCopied] = useState(false);
   const [copyFailed, setCopyFailed] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
   const guestUrl = getEventGuestUrl(eventCode);
 
   useEffect(() => {
-    generateQRCodeDataUrl(guestUrl, { width: 1000 }).then(setQrDataUrl);
+    let cancelled = false;
+    // Wait for dialog first paint before generating the lightweight SVG QR
+    const frameId = window.requestAnimationFrame(() => {
+      void generateQRCodeSvgDataUrl(guestUrl).then((url) => {
+        if (!cancelled) {
+          setQrDataUrl(url);
+        }
+      });
+    });
+    return () => {
+      cancelled = true;
+      window.cancelAnimationFrame(frameId);
+    };
   }, [guestUrl]);
+
+  async function saveQrPng() {
+    if (isSaving) return;
+    setIsSaving(true);
+    try {
+      const pngUrl = await generateQRCodeDataUrl(guestUrl, { width: 1000 });
+      const link = document.createElement("a");
+      link.download = `wedding_qr_${eventCode}.png`;
+      link.href = pngUrl;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    } finally {
+      setIsSaving(false);
+    }
+  }
 
   async function copyLink() {
     try {
@@ -48,21 +77,21 @@ export function QRCodeCard({
         <div className="my-5 mx-auto w-3/5 max-w-56 aspect-square bg-white border border-pale">
           {qrDataUrl && (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={qrDataUrl} alt={`QR code for ${coupleNames}’s wedding album`} className="w-full" />
+            <img src={qrDataUrl} alt={`QR code for ${coupleNames}’s wedding album`} decoding="async" className="w-full h-full" />
           )}
         </div>
         <p className="font-serif italic text-xl text-forest leading-tight">Scan to share your photos</p>
         <p className="mt-2 text-[10px] uppercase tracking-widest text-deep">{themeName}</p>
       </div>
       <div className="flex flex-wrap justify-center gap-2 text-xs font-semibold">
-        <a download={`wedding_qr_${eventCode}.png`} href={qrDataUrl || undefined}
-          className="inline-flex items-center gap-2 rounded-full px-4 py-3 text-white bg-deep hover:bg-forest">
-          <Download size={14}/>Save QR
-        </a>
-        <button onClick={copyLink} className="flex items-center gap-2 rounded-full border border-pale px-4 py-3 hover:bg-ivory">
+        <button type="button" onClick={() => void saveQrPng()} disabled={isSaving}
+          className="inline-flex items-center gap-2 rounded-full px-4 py-3 text-white bg-deep hover:bg-forest disabled:opacity-60">
+          <Download size={14}/>{isSaving ? "Saving…" : "Save QR"}
+        </button>
+        <button type="button" onClick={copyLink} className="flex items-center gap-2 rounded-full border border-pale px-4 py-3 hover:bg-ivory">
           {copied ? <Check size={14}/> : <Copy size={14}/>}{copied ? "Copied" : "Copy link"}
         </button>
-        <button onClick={() => window.print()} disabled={!qrDataUrl}
+        <button type="button" onClick={() => window.print()} disabled={!qrDataUrl}
           className="flex items-center gap-2 rounded-full border border-pale px-4 py-3 hover:bg-ivory">
           <Printer size={14}/>Print card
         </button>

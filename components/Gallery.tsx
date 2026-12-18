@@ -34,6 +34,8 @@ export function Gallery({
   const fetchPhotos = React.useCallback(async () => {
     setIsRefreshing(true);
     setLoadError(null);
+    // Let the pressed/spinning state paint before executing network work
+    await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
     const supabase = createClient();
 
     const { data, error } = await supabase
@@ -52,85 +54,91 @@ export function Gallery({
     setIsRefreshing(false);
   }, [eventId]);
 
+  const hasInitialPhotos = initialPhotos.length > 0;
+
   useEffect(() => {
-    fetchPhotos();
+    if (!hasInitialPhotos) {
+      void fetchPhotos();
+    }
 
-    // ⚡ Supabase Realtime Channel Subscription
+    // Defer Realtime WebSocket setup until after initial paint so hydration stays responsive
+    let channel: ReturnType<ReturnType<typeof createClient>["channel"]> | null = null;
     const supabase = createClient();
-    const channelName = `realtime-gallery-${eventId}`;
-
-    const channel = supabase
-      .channel(channelName)
-      .on(
-        "postgres_changes",
-        {
-          event: "INSERT",
-          schema: "public",
-          table: "photos",
-          filter: `event_id=eq.${eventId}`,
-        },
-        (payload) => {
-          const newPhoto = payload.new as Photo;
-          if (newPhoto && !newPhoto.deleted_at) {
-            setPhotos((prev) => {
-              // Avoid duplicates
-              if (prev.some((p) => p.id === newPhoto.id)) return prev;
-              return [newPhoto, ...prev];
-            });
-
-            // Highlight with subtle animation badge
-            setNewPhotoIds((prev) => new Set(prev).add(newPhoto.id));
-            setTimeout(() => {
-              setNewPhotoIds((prev) => {
-                const next = new Set(prev);
-                next.delete(newPhoto.id);
-                return next;
+    const timer = window.setTimeout(() => {
+      const channelName = `realtime-gallery-${eventId}`;
+      channel = supabase
+        .channel(channelName)
+        .on(
+          "postgres_changes",
+          {
+            event: "INSERT",
+            schema: "public",
+            table: "photos",
+            filter: `event_id=eq.${eventId}`,
+          },
+          (payload) => {
+            const newPhoto = payload.new as Photo;
+            if (newPhoto && !newPhoto.deleted_at) {
+              setPhotos((prev) => {
+                if (prev.some((p) => p.id === newPhoto.id)) return prev;
+                return [newPhoto, ...prev];
               });
-            }, 4000);
+
+              setNewPhotoIds((prev) => new Set(prev).add(newPhoto.id));
+              setTimeout(() => {
+                setNewPhotoIds((prev) => {
+                  const next = new Set(prev);
+                  next.delete(newPhoto.id);
+                  return next;
+                });
+              }, 4000);
+            }
           }
-        }
-      )
-      .on(
-        "postgres_changes",
-        {
-          event: "UPDATE",
-          schema: "public",
-          table: "photos",
-          filter: `event_id=eq.${eventId}`,
-        },
-        (payload) => {
-          const updated = payload.new as Photo;
-          if (updated.deleted_at) {
-            // Remove deleted photos from gallery in real-time
-            setPhotos((prev) => prev.filter((p) => p.id !== updated.id));
-          } else {
-            setPhotos((prev) =>
-              prev.map((p) => (p.id === updated.id ? updated : p))
-            );
+        )
+        .on(
+          "postgres_changes",
+          {
+            event: "UPDATE",
+            schema: "public",
+            table: "photos",
+            filter: `event_id=eq.${eventId}`,
+          },
+          (payload) => {
+            const updated = payload.new as Photo;
+            if (updated.deleted_at) {
+              setPhotos((prev) => prev.filter((p) => p.id !== updated.id));
+            } else {
+              setPhotos((prev) =>
+                prev.map((p) => (p.id === updated.id ? updated : p))
+              );
+            }
           }
-        }
-      )
-      .on(
-        "postgres_changes",
-        {
-          event: "DELETE",
-          schema: "public",
-          table: "photos",
-          filter: `event_id=eq.${eventId}`,
-        },
-        (payload) => {
-          const deleted = payload.old as { id: string };
-          if (deleted?.id) {
-            setPhotos((prev) => prev.filter((p) => p.id !== deleted.id));
+        )
+        .on(
+          "postgres_changes",
+          {
+            event: "DELETE",
+            schema: "public",
+            table: "photos",
+            filter: `event_id=eq.${eventId}`,
+          },
+          (payload) => {
+            const deleted = payload.old as { id: string };
+            if (deleted?.id) {
+              setPhotos((prev) => prev.filter((p) => p.id !== deleted.id));
+            }
           }
-        }
-      )
-      .subscribe();
+        )
+        .subscribe();
+    }, 300);
 
     return () => {
-      supabase.removeChannel(channel);
+      window.clearTimeout(timer);
+      if (channel) {
+        supabase.removeChannel(channel);
+      }
     };
-  }, [eventId, fetchPhotos]);
+  }, [eventId, fetchPhotos, hasInitialPhotos]);
 
   const handleDeletePhoto = async (photo: Photo) => {
     const supabase = createClient();
@@ -256,7 +264,7 @@ export function Gallery({
               : "grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4 sm:gap-5"
           }
         >
-          {photos.map((photo) => {
+          {photos.map((photo, index) => {
             const isNew = newPhotoIds.has(photo.id);
             const publicUrl = getPhotoPublicUrl(photo.storage_path);
             const timeLabel = new Date(photo.created_at).toLocaleTimeString([], {
@@ -284,7 +292,9 @@ export function Gallery({
                   <img
                     src={publicUrl}
                     alt={photo.caption || "Wedding memory"}
-                    loading="lazy"
+                    loading={index < 4 ? "eager" : "lazy"}
+                    fetchPriority={index === 0 ? "high" : undefined}
+                    decoding="async"
                     className="h-full w-full object-cover"
                   />
 

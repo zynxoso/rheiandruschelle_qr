@@ -20,8 +20,8 @@ export function WeddingAlbum({ event, home = false }: { event: WeddingEvent; hom
         <div className="petals" aria-hidden="true"><i /><i /><i /><i /><i /><i /></div>
         {isWedding && (
           <div className="portrait">
-            <Image priority src={wedding.cover_image} alt="Deo kissing Romalyn’s forehead on a garden bench"
-              fill sizes="(max-width: 600px) 220px, 300px" />
+            <Image priority fetchPriority="high" src={wedding.cover_image} alt="Deo kissing Romalyn’s forehead on a garden bench"
+              fill sizes="(max-width: 600px) 190px, 300px" />
           </div>
         )}
         <div className="album-date"><Sprig /><time dateTime={date}>{formatDate(date)}</time><Sprig /></div>
@@ -48,7 +48,7 @@ export function WeddingAlbum({ event, home = false }: { event: WeddingEvent; hom
                   <li key={name} style={{ backgroundColor: color }} title={name}><span className="sr-only">{name}</span></li>)}
               </ul>
             </div>
-            {home && <footer><Link href="/create">Create event</Link><Link href={`/admin/${event.id}`}>Host dashboard</Link></footer>}
+            {home && <footer><Link href="/create" prefetch={false}>Create event</Link><Link href={`/admin/${event.id}`} prefetch={false}>Host dashboard</Link></footer>}
           </section>
         </StationeryDialog>
       </main>

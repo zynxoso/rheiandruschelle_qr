@@ -10,7 +10,27 @@ export interface QRCodeOptions {
 }
 
 /**
- * Generates a high-resolution PNG data URL for a given event code or URL.
+ * Generates a lightweight, infinitely sharp SVG data URL for instant QR preview and printing.
+ */
+export async function generateQRCodeSvgDataUrl(
+  text: string,
+  options: QRCodeOptions = {}
+): Promise<string> {
+  const svg = await QRCode.toString(text, {
+    type: "svg",
+    margin: options.margin ?? 4,
+    color: {
+      dark: options.color?.dark ?? "#35483C",
+      light: options.color?.light ?? "#FFFFFF",
+    },
+    errorCorrectionLevel: "H",
+  });
+
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
+
+/**
+ * Generates a high-resolution PNG data URL for downloading a printable QR file.
  */
 export async function generateQRCodeDataUrl(
   text: string,

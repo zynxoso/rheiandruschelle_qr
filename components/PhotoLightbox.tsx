@@ -72,7 +72,7 @@ export function PhotoLightbox({
           dialogRef.current.close();
         }
       }}
-      className="m-0 h-dvh w-screen max-h-none max-w-none bg-black/95 p-0 text-white backdrop:bg-black/90"
+      className="m-0 h-dvh w-screen max-h-none max-w-none bg-black p-0 text-white [contain:layout_style_paint] backdrop:bg-black"
     >
       {photo && (
         <div className="flex h-full w-full flex-col">
@@ -146,7 +146,8 @@ export function PhotoLightbox({
             <img
               src={publicUrl}
               alt={photo.caption || "Wedding guest moment"}
-              className="max-h-full max-w-full rounded-lg object-contain shadow-2xl"
+              decoding="async"
+              className="max-h-full max-w-full rounded-lg object-contain"
             />
           </div>
 
