@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState, useCallback } from "react";
+import { pastels, wedding } from "@/lib/brand";
 import Link from "next/link";
 import {
   RefreshCw,
@@ -29,7 +30,7 @@ interface CameraProps {
 export function Camera({
   eventId,
   eventCode,
-  coupleNames = "Rhein & Ruschelle",
+  coupleNames = wedding.name,
   onPhotoUploaded,
 }: CameraProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -149,9 +150,10 @@ export function Camera({
     try {
       confetti({
         particleCount: 80,
+        disableForReducedMotion: true,
         spread: 75,
         origin: { y: 0.6 },
-        colors: ["#E26D5C", "#9B8EB9", "#8FA8CF", "#F3CA68", "#8DA38B"],
+        colors: Object.values(pastels),
       });
     } catch {
       // Confetti is purely decorative
@@ -338,15 +340,15 @@ export function Camera({
           className="flex items-center gap-1.5 rounded-full bg-white/15 backdrop-blur-md px-3 py-1.5 text-xs text-white hover:bg-white/25 transition"
         >
           <ArrowLeft className="h-4 w-4" />
-          <span>Event</span>
+          <span>Home</span>
         </Link>
 
         {/* Couple Heading */}
         <div className="flex flex-col items-center text-center">
-          <span className="font-serif text-lg sm:text-xl tracking-wider text-[#FDFBF7]">
+          <span className="font-serif text-lg sm:text-xl tracking-wider text-ivory">
             {coupleNames}
           </span>
-          <span className="text-[10px] uppercase tracking-widest text-[#A2C5AC] flex items-center gap-1">
+          <span className="text-[10px] uppercase tracking-widest text-pale flex items-center gap-1">
             <Sparkles className="h-2.5 w-2.5" />
             Live Guest Camera
           </span>
@@ -355,7 +357,7 @@ export function Camera({
         {/* Gallery Link with Upload Counter */}
         <Link
           href={`/e/${eventCode}/gallery`}
-          className="flex items-center gap-1.5 rounded-full bg-[#E26D5C] px-3 py-1.5 text-xs text-white shadow-sm hover:bg-[#d45d55] transition"
+          className="flex items-center gap-1.5 rounded-full bg-deep px-3 py-1.5 text-xs text-white shadow-sm hover:bg-forest transition"
         >
           <Images className="h-3.5 w-3.5" />
           <span>Gallery{uploadedCount > 0 ? ` (${uploadedCount})` : ""}</span>
@@ -365,7 +367,7 @@ export function Camera({
       {/* Success Notification Banner */}
       {showSuccessToast && (
         <div className="absolute top-16 left-4 right-4 z-40 flex items-center justify-center animate-in slide-in-from-top-4 duration-300">
-          <div className="flex items-center gap-2 rounded-full bg-[#8DA38B] px-4 py-2 text-xs font-semibold text-white shadow-xl">
+          <div className="flex items-center gap-2 rounded-full bg-deep px-4 py-2 text-xs font-semibold text-white shadow-xl">
             <CheckCircle2 className="h-4 w-4" />
             <span>Photo added! Ready for next shot.</span>
           </div>
@@ -376,7 +378,7 @@ export function Camera({
       <div className="relative flex-1 w-full h-full flex items-center justify-center bg-black overflow-hidden">
         {hasPermission === false ? (
           <div className="flex flex-col items-center justify-center text-center p-6 max-w-sm mx-auto gap-4 z-10">
-            <div className="h-16 w-16 rounded-full bg-[#E26D5C]/20 flex items-center justify-center text-[#E26D5C]">
+            <div className="h-16 w-16 rounded-full bg-sage/20 flex items-center justify-center text-sage">
               <AlertCircle className="h-8 w-8" />
             </div>
 
@@ -391,7 +393,7 @@ export function Camera({
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="flex items-center justify-center gap-2 w-full py-3 px-4 rounded-full bg-[#E26D5C] text-white text-sm font-semibold tracking-wide shadow-lg shadow-[#E26D5C]/40 active:scale-95 transition"
+                className="flex items-center justify-center gap-2 w-full py-3 px-4 rounded-full bg-deep text-white text-sm font-semibold tracking-wide shadow-lg shadow-deep/40 active:scale-95 transition"
               >
                 <ImageUp className="h-4 w-4" />
                 <span>Upload From Gallery</span>
@@ -435,8 +437,8 @@ export function Camera({
             {/* Overlay Header */}
             <div className="absolute top-0 left-0 right-0 z-20 flex items-center justify-between p-4 bg-gradient-to-b from-black/80 via-black/40 to-transparent">
               <div className="flex flex-col">
-                <span className="font-serif text-lg tracking-wide text-[#FDFBF7]">Preview Moment</span>
-                <span className="text-[11px] text-[#A2C5AC] tracking-wider uppercase">Ready to share</span>
+                <span className="font-serif text-lg tracking-wide text-ivory">Preview Moment</span>
+                <span className="text-[11px] text-pale tracking-wider uppercase">Ready to share</span>
               </div>
 
               <button
@@ -481,7 +483,7 @@ export function Camera({
                     onChange={(e) => setCaption(e.target.value)}
                     placeholder="Add a loving message or note (optional)..."
                     maxLength={120}
-                    className="w-full rounded-full bg-white/15 border border-white/25 px-4 py-2 text-sm text-white placeholder-white/60 focus:outline-none focus:ring-2 focus:ring-[#E26D5C]"
+                    className="w-full rounded-full bg-white/15 border border-white/25 px-4 py-2 text-sm text-white placeholder-white/60 focus:outline-none focus:ring-2 focus:ring-deep"
                   />
                 </div>
               )}
@@ -510,7 +512,7 @@ export function Camera({
                   type="button"
                   onClick={handleUpload}
                   disabled={isUploading}
-                  className="flex-1 flex items-center justify-center gap-2 py-3 px-5 rounded-full bg-[#E26D5C] text-white font-semibold text-sm tracking-wider uppercase shadow-lg shadow-[#E26D5C]/40 transition active:scale-95 disabled:opacity-50 hover:bg-[#d85c4b]"
+                  className="flex-1 flex items-center justify-center gap-2 py-3 px-5 rounded-full bg-deep text-white font-semibold text-sm tracking-wider uppercase shadow-lg shadow-deep/40 transition active:scale-95 disabled:opacity-50 hover:bg-forest"
                 >
                   <UploadCloud className="h-4 w-4" />
                   <span>Upload</span>

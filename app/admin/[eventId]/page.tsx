@@ -34,7 +34,7 @@ export default async function AdminDashboardPage({ params }: PageProps) {
   }
 
   return (
-    <main className="min-h-screen bg-[#FDFBF7] text-[#242D35] pb-24">
+    <main className="min-h-screen bg-ivory text-forest pb-24">
       <AdminDashboardClient
         initialEvent={event}
         initialPhotos={photos}

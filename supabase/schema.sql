@@ -13,11 +13,11 @@ CREATE TABLE IF NOT EXISTS public.events (
   event_date DATE NOT NULL,
   cover_image TEXT,
   theme JSONB DEFAULT '{
-    "name": "Spring Pastel",
-    "primary": "#E26D5C",
-    "secondary": "#9B8EB9",
-    "accent": "#8FA8CF",
-    "background": "#FDFBF7"
+    "name": "Pastel Garden Romance",
+    "primary": "#35483C",
+    "secondary": "#A8BBA3",
+    "accent": "#79866E",
+    "background": "#FFF9F2"
   }'::jsonb,
   is_active BOOLEAN NOT NULL DEFAULT true,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()

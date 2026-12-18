@@ -1,48 +1,35 @@
--- ==========================================================
--- WEDDING MOMENTS: Sample Event Seed Data
--- ==========================================================
-
-INSERT INTO public.events (
-  id,
-  name,
-  event_code,
-  event_date,
-  cover_image,
-  theme,
-  is_active
-)
+-- Pastel Garden Romance. Keep existing albums and activity settings intact.
+INSERT INTO public.events (id, name, event_code, event_date, cover_image, theme, is_active)
 VALUES (
-  'a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d',
-  'Rhein & Ruschelle',
-  'rhein-ruschelle-2026',
-  '2026-10-16',
-  '/images/wedding_invitation.png',
+  '283f58d1-f6e1-4b9d-b367-1f3c48368ac3',
+  'Deo & Romalyn',
+  'deo-romalyn-2026',
+  '2026-12-23',
+  '/images/garden-bench.jpg',
   '{
-    "name": "Spring Pastel Wedding",
-    "coupleNames": "Rhein & Ruschelle",
-    "tagline": "Capture a moment from our special day.",
-    "ceremonyTime": "3:00 PM",
-    "ceremonyLocation": "Iglesia Ni Cristo Lokal ng Guimba",
-    "receptionTime": "4:00 PM",
-    "receptionLocation": "La Herminias Resort",
-    "colors": {
-      "background": "#FDFBF7",
-      "primary": "#E26D5C",
-      "secondary": "#9B8EB9",
-      "accent": "#8FA8CF",
-      "buttercup": "#F3CA68",
-      "peach": "#F4A261",
-      "sage": "#8DA38B",
-      "mint": "#A2C5AC",
-      "sand": "#E9DECB",
-      "charcoal": "#242D35"
-    }
-  }'::jsonb,
+  "name": "Pastel Garden Romance",
+  "tagline": "A day for love. A lifetime together.",
+  "ceremonyTime": "9:00 AM",
+  "ceremonyLocation": "Luntiang Oasis Function Hall",
+  "receptionTime": "11:00 AM",
+  "receptionLocation": "Luntiang Oasis Farm and Resort",
+  "colors": {
+    "background": "#FFF9F2",
+    "paper": "#FCFAF5",
+    "primary": "#35483C",
+    "secondary": "#A8BBA3",
+    "accent": "#79866E",
+    "action": "#52674E",
+    "blush": "#F4D6D6",
+    "body": "#65695E",
+    "border": "#D8D9CC"
+  },
+  "coupleNames": "Deo & Romalyn"
+}'::jsonb,
   true
 )
 ON CONFLICT (event_code) DO UPDATE SET
   name = EXCLUDED.name,
   event_date = EXCLUDED.event_date,
   cover_image = EXCLUDED.cover_image,
-  theme = EXCLUDED.theme,
-  is_active = true;
+  theme = EXCLUDED.theme;

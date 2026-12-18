@@ -1,5 +1,6 @@
 "use client";
 
+import { gardenTheme, wedding } from "@/lib/brand";
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -11,12 +12,12 @@ export default function CreateEventPage() {
   const router = useRouter();
   const [coupleNames, setCoupleNames] = useState("");
   const [eventCode, setEventCode] = useState("");
-  const [eventDate, setEventDate] = useState("2026-10-16");
-  const [ceremonyLocation, setCeremonyLocation] = useState("Iglesia Ni Cristo Lokal ng Guimba");
-  const [ceremonyTime, setCeremonyTime] = useState("3:00 PM");
-  const [receptionLocation, setReceptionLocation] = useState("La Herminias Resort");
-  const [receptionTime, setReceptionTime] = useState("4:00 PM");
-  const [tagline, setTagline] = useState("Capture a moment from our special day.");
+  const [eventDate, setEventDate] = useState(wedding.event_date);
+  const [ceremonyLocation, setCeremonyLocation] = useState(gardenTheme.ceremonyLocation);
+  const [ceremonyTime, setCeremonyTime] = useState(gardenTheme.ceremonyTime);
+  const [receptionLocation, setReceptionLocation] = useState(gardenTheme.receptionLocation);
+  const [receptionTime, setReceptionTime] = useState(gardenTheme.receptionTime);
+  const [tagline, setTagline] = useState(gardenTheme.tagline);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -53,25 +54,13 @@ export default function CreateEventPage() {
       const newEventId = crypto.randomUUID();
 
       const themeData = {
-        name: "Spring Pastel Wedding",
+        ...gardenTheme,
         coupleNames: coupleNames.trim(),
         tagline: tagline.trim(),
         ceremonyTime: ceremonyTime.trim(),
         ceremonyLocation: ceremonyLocation.trim(),
         receptionTime: receptionTime.trim(),
         receptionLocation: receptionLocation.trim(),
-        colors: {
-          background: "#FDFBF7",
-          primary: "#E26D5C",
-          secondary: "#9B8EB9",
-          accent: "#8FA8CF",
-          buttercup: "#F3CA68",
-          peach: "#F4A261",
-          sage: "#8DA38B",
-          mint: "#A2C5AC",
-          sand: "#E9DECB",
-          charcoal: "#242D35",
-        },
       };
 
       const { data, error } = await supabase
@@ -81,7 +70,7 @@ export default function CreateEventPage() {
           name: coupleNames.trim(),
           event_code: cleanCode,
           event_date: eventDate,
-          cover_image: "/images/wedding_invitation.png",
+          cover_image: null,
           theme: themeData,
           is_active: true,
         })
@@ -105,24 +94,24 @@ export default function CreateEventPage() {
       <div className="min-h-screen py-12 px-4 sm:px-6 max-w-xl mx-auto flex flex-col justify-center">
         <Link
           href="/"
-          className="inline-flex items-center gap-1.5 text-xs text-[#7C8793] hover:text-[#242D35] mb-6 transition"
+          className="inline-flex items-center gap-1.5 text-xs text-muted hover:text-forest mb-6 transition"
         >
           <ArrowLeft className="h-4 w-4" />
           <span>Back to Home</span>
         </Link>
 
-        <div className="rounded-3xl bg-white/90 backdrop-blur-md p-6 sm:p-10 border border-[#E9DECB] shadow-xl">
-          <div className="flex items-center gap-2 text-[#E26D5C]">
-            <Heart className="h-5 w-5 fill-[#E26D5C]" />
+        <div className="rounded-3xl bg-paper/95 backdrop-blur-md p-6 sm:p-10 border border-pale shadow-xl">
+          <div className="flex items-center gap-2 text-deep">
+            <Heart className="h-5 w-5 fill-deep" />
             <span className="text-xs font-semibold uppercase tracking-widest font-sans">
-              Wedding Moments
+              Pastel Garden Romance
             </span>
           </div>
 
-          <h1 className="font-serif text-3xl sm:text-4xl text-[#242D35] mt-2 font-normal">
+          <h1 className="font-serif text-3xl sm:text-4xl text-forest mt-2 font-normal">
             Create Wedding Event
           </h1>
-          <p className="text-xs text-[#7C8793] mt-1.5 leading-relaxed">
+          <p className="text-xs text-muted mt-1.5 leading-relaxed">
             Generate an event page, mobile camera link, and printable QR code for wedding guests.
           </p>
 
@@ -134,7 +123,7 @@ export default function CreateEventPage() {
 
           <form onSubmit={handleSubmit} className="mt-6 flex flex-col gap-4">
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-[#242D35] mb-1">
+              <label className="block text-xs font-semibold uppercase tracking-wider text-forest mb-1">
                 Couple Names
               </label>
               <input
@@ -142,14 +131,14 @@ export default function CreateEventPage() {
                 required
                 value={coupleNames}
                 onChange={handleNamesChange}
-                placeholder="e.g. Rhein & Ruschelle"
-                className="w-full rounded-xl border border-[#E9DECB] bg-[#FDFBF7] px-4 py-2.5 text-sm text-[#242D35] focus:outline-none focus:ring-2 focus:ring-[#E26D5C]"
+                placeholder="e.g. Deo & Romalyn"
+                className="w-full rounded-xl border border-pale bg-ivory px-4 py-2.5 text-sm text-forest focus:outline-none focus:ring-2 focus:ring-deep"
               />
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-[#242D35] mb-1">
+                <label className="block text-xs font-semibold uppercase tracking-wider text-forest mb-1">
                   Event Code (URL Slug)
                 </label>
                 <input
@@ -157,13 +146,13 @@ export default function CreateEventPage() {
                   required
                   value={eventCode}
                   onChange={(e) => setEventCode(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))}
-                  placeholder="rhein-ruschelle-2026"
-                  className="w-full rounded-xl border border-[#E9DECB] bg-[#FDFBF7] px-4 py-2.5 text-sm text-[#242D35] font-mono focus:outline-none focus:ring-2 focus:ring-[#E26D5C]"
+                  placeholder="deo-romalyn-2026"
+                  className="w-full rounded-xl border border-pale bg-ivory px-4 py-2.5 text-sm text-forest font-mono focus:outline-none focus:ring-2 focus:ring-deep"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-[#242D35] mb-1">
+                <label className="block text-xs font-semibold uppercase tracking-wider text-forest mb-1">
                   Wedding Date
                 </label>
                 <input
@@ -171,13 +160,13 @@ export default function CreateEventPage() {
                   required
                   value={eventDate}
                   onChange={(e) => setEventDate(e.target.value)}
-                  className="w-full rounded-xl border border-[#E9DECB] bg-[#FDFBF7] px-4 py-2.5 text-sm text-[#242D35] focus:outline-none focus:ring-2 focus:ring-[#E26D5C]"
+                  className="w-full rounded-xl border border-pale bg-ivory px-4 py-2.5 text-sm text-forest focus:outline-none focus:ring-2 focus:ring-deep"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-[#242D35] mb-1">
+              <label className="block text-xs font-semibold uppercase tracking-wider text-forest mb-1">
                 Ceremony Details
               </label>
               <div className="grid grid-cols-3 gap-2">
@@ -185,21 +174,21 @@ export default function CreateEventPage() {
                   type="text"
                   value={ceremonyTime}
                   onChange={(e) => setCeremonyTime(e.target.value)}
-                  placeholder="3:00 PM"
-                  className="rounded-xl border border-[#E9DECB] bg-[#FDFBF7] px-3 py-2 text-xs text-[#242D35]"
+                  placeholder="9:00 AM"
+                  className="rounded-xl border border-pale bg-ivory px-3 py-2 text-xs text-forest"
                 />
                 <input
                   type="text"
                   value={ceremonyLocation}
                   onChange={(e) => setCeremonyLocation(e.target.value)}
-                  placeholder="Iglesia Ni Cristo Lokal ng Guimba"
-                  className="col-span-2 rounded-xl border border-[#E9DECB] bg-[#FDFBF7] px-3 py-2 text-xs text-[#242D35]"
+                  placeholder="Luntiang Oasis Function Hall"
+                  className="col-span-2 rounded-xl border border-pale bg-ivory px-3 py-2 text-xs text-forest"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-[#242D35] mb-1">
+              <label className="block text-xs font-semibold uppercase tracking-wider text-forest mb-1">
                 Reception Details
               </label>
               <div className="grid grid-cols-3 gap-2">
@@ -207,36 +196,36 @@ export default function CreateEventPage() {
                   type="text"
                   value={receptionTime}
                   onChange={(e) => setReceptionTime(e.target.value)}
-                  placeholder="4:00 PM"
-                  className="rounded-xl border border-[#E9DECB] bg-[#FDFBF7] px-3 py-2 text-xs text-[#242D35]"
+                  placeholder="11:00 AM"
+                  className="rounded-xl border border-pale bg-ivory px-3 py-2 text-xs text-forest"
                 />
                 <input
                   type="text"
                   value={receptionLocation}
                   onChange={(e) => setReceptionLocation(e.target.value)}
-                  placeholder="La Herminias Resort"
-                  className="col-span-2 rounded-xl border border-[#E9DECB] bg-[#FDFBF7] px-3 py-2 text-xs text-[#242D35]"
+                  placeholder="Luntiang Oasis Farm and Resort"
+                  className="col-span-2 rounded-xl border border-pale bg-ivory px-3 py-2 text-xs text-forest"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-[#242D35] mb-1">
+              <label className="block text-xs font-semibold uppercase tracking-wider text-forest mb-1">
                 Guest Page Tagline
               </label>
               <input
                 type="text"
                 value={tagline}
                 onChange={(e) => setTagline(e.target.value)}
-                placeholder="Capture a moment from our special day."
-                className="w-full rounded-xl border border-[#E9DECB] bg-[#FDFBF7] px-4 py-2 text-xs text-[#242D35]"
+                placeholder="A day for love. A lifetime together."
+                className="w-full rounded-xl border border-pale bg-ivory px-4 py-2 text-xs text-forest"
               />
             </div>
 
             <button
               type="submit"
               disabled={isSubmitting}
-              className="mt-4 flex items-center justify-center gap-2 w-full py-3.5 px-6 rounded-full bg-[#E26D5C] text-white font-semibold text-sm tracking-wider uppercase shadow-lg shadow-[#E26D5C]/35 hover:bg-[#d45d55] active:scale-95 transition disabled:opacity-50"
+              className="mt-4 flex items-center justify-center gap-2 w-full py-3.5 px-6 rounded-full bg-deep text-white font-semibold text-sm tracking-wider uppercase shadow-lg shadow-deep/35 hover:bg-forest active:scale-95 transition disabled:opacity-50"
             >
               {isSubmitting ? (
                 <>

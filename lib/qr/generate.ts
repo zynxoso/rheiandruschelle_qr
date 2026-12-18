@@ -18,9 +18,9 @@ export async function generateQRCodeDataUrl(
 ): Promise<string> {
   const defaultOptions: QRCode.QRCodeToDataURLOptions = {
     width: options.width ?? 600,
-    margin: options.margin ?? 2,
+    margin: options.margin ?? 4,
     color: {
-      dark: options.color?.dark ?? "#242D35",
+      dark: options.color?.dark ?? "#35483C",
       light: options.color?.light ?? "#FFFFFF",
     },
     errorCorrectionLevel: "H",

@@ -1,8 +1,8 @@
-# 🌸 Wedding Moments — QR Live Camera & Shared Wedding Gallery
+# Deo & Romalyn — Wedding Album
 
-A production-ready Next.js 15 web application designed for weddings. Guests scan a printable table QR code on their mobile devices, capture photos with their phone cameras, and watch all guest memories blossom together in a shared real-time gallery.
+A Next.js 15 web application designed for weddings. Guests scan a printable table QR code on their mobile devices, capture photos with their phone cameras, and watch all guest memories blossom together in a shared real-time gallery.
 
-Built for the wedding celebration of **Rhein & Ruschelle** (October 16, 2026) featuring an elegant **Spring Pastel** botanical watercolor floral aesthetic.
+Built for **Deo & Romalyn** on December 23, 2026. The **Pastel Garden Romance** theme pairs a garden portrait with watercolor wildflowers, Cormorant Garamond, and Manrope.
 
 ---
 
@@ -14,7 +14,7 @@ Built for the wedding celebration of **Rhein & Ruschelle** (October 16, 2026) fe
 - **Client-Side WebP Compression**: Large 8–15MB phone camera captures are automatically scaled (max 1600px) and converted to WebP (~150–350KB) on an in-browser HTML5 canvas before uploading to conserve Supabase storage.
 - **Supabase Realtime Live Gallery**: Responsive 2-column mobile / 4-column desktop masonry gallery that updates live as guests upload photos—no page refresh required.
 - **Photo Lightbox**: Fullscreen photo preview with high-res display and one-tap photo download.
-- **Admin Moderation Dashboard**: Real-time stats (live photos, storage usage estimate, status toggle), instant photo moderation/soft-deletion, and printable QR table card generator.
+- **Admin Moderation Dashboard**: Photo count, storage usage estimate, status toggle, instant photo moderation/soft-deletion, and printable QR table card generator.
 - **Printable Wedding QR Card**: Generates high-resolution PNG QR codes formatted on a digital card ready for table printing.
 
 ---
@@ -88,7 +88,7 @@ Open [http://localhost:3000](http://localhost:3000) to view the application.
 1. In your Supabase Dashboard, go to the **SQL Editor**.
 2. Click **New Query**.
 3. Open [`supabase/schema.sql`](./supabase/schema.sql) from this repository, copy its entire contents, paste it into the editor, and click **Run**.
-4. *(Optional)* Open [`supabase/seed.sql`](./supabase/seed.sql), copy and paste into the editor, and click **Run** to seed the default Rhein & Ruschelle event.
+4. *(Optional)* Open [`supabase/seed.sql`](./supabase/seed.sql), copy and paste into the editor, and click **Run** to seed the default Deo & Romalyn event.
 
 ### Step 4: Verify Storage Bucket
 The `schema.sql` script automatically creates the `wedding-photos` storage bucket.
@@ -122,7 +122,7 @@ To verify:
 
 | Route | Description |
 |---|---|
-| `/` | Landing page with feature overview and link to demo event |
+| `/` | Deo & Romalyn’s album with a shareable QR code and wedding details |
 | `/create` | Create a new wedding event with custom code and theme |
 | `/e/[eventCode]` | Digital wedding invitation landing page scanned from QR code |
 | `/e/[eventCode]/camera` | Fullscreen mobile live camera capture with WebP compression |
@@ -131,14 +131,14 @@ To verify:
 
 ---
 
-## 🎨 Spring Pastel Theme Details
+## Pastel Garden Romance
 
-- **Couple**: Rhein & Ruschelle
-- **Wedding Date**: October 16, 2026
-- **Ceremony**: 3:00 PM Iglesia Ni Cristo Lokal ng Guimba
-- **Reception**: 4:00 PM La Herminias Resort
-- **Color Palette**:
-  - Background: Warm Ivory (`#FDFBF7`)
-  - Accent Calligraphy: Coral Pink (`#E26D5C`)
-  - Wildflower Florals: Soft Lavender (`#9B8EB9`), Powder Blue (`#8FA8CF`), Buttercup Yellow (`#F3CA68`), Sage Green (`#8DA38B`), and Soft Mint (`#A2C5AC`)
-  - Contrast Charcoal: (`#242D35`)
+*A day for love. A lifetime together.*
+
+- Guest album at `/e/deo-romalyn-2026`
+- Host dashboard at `/admin/283f58d1-f6e1-4b9d-b367-1f3c48368ac3`
+- Ceremony at 9 AM in Luntiang Oasis Function Hall and reception at 11 AM at Luntiang Oasis Farm and Resort
+- The sealed envelope opens the schedule and six dress colors. Share QR opens the printable card and link.
+- Event details and colors live in [lib/brand.ts](lib/brand.ts). Keep [supabase/seed.sql](supabase/seed.sql) in sync when changing them. The new event uses its own UUID to keep previous albums separate.
+
+Before using the site publicly, enforce host access on the server and restrict database and storage policies. The current dashboard does not check the configured passphrase.

@@ -65,8 +65,8 @@ export function PhotoLightbox({
     >
       {/* Lightbox Header Bar */}
       <div className="flex items-center justify-between p-4 bg-gradient-to-b from-black/80 to-transparent text-white z-10">
-        <div className="flex items-center gap-2 text-xs text-[#E9DECB]">
-          <Calendar className="h-3.5 w-3.5 text-[#F3CA68]" />
+        <div className="flex items-center gap-2 text-xs text-pale">
+          <Calendar className="h-3.5 w-3.5 text-blush" />
           <span>{formattedDate}</span>
         </div>
 

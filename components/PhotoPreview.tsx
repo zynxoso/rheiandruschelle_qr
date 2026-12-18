@@ -1,4 +1,7 @@
+"use client";
+
 import React, { useState } from "react";
+import { pastels } from "@/lib/brand";
 import Image from "next/image";
 import { RotateCcw, UploadCloud, CheckCircle, AlertCircle } from "lucide-react";
 import confetti from "canvas-confetti";
@@ -34,9 +37,10 @@ export function PhotoPreview({
     try {
       confetti({
         particleCount: 75,
+        disableForReducedMotion: true,
         spread: 70,
         origin: { y: 0.6 },
-        colors: ["#E26D5C", "#9B8EB9", "#8FA8CF", "#F3CA68", "#8DA38B"],
+        colors: Object.values(pastels),
       });
     } catch {
       // Confetti is decorative
@@ -147,8 +151,8 @@ export function PhotoPreview({
       {/* Top Header Overlay */}
       <div className="absolute top-0 left-0 right-0 z-20 flex items-center justify-between p-4 bg-gradient-to-b from-black/80 via-black/40 to-transparent">
         <div className="flex flex-col">
-          <span className="font-serif text-lg tracking-wide text-[#FDFBF7]">Preview Moment</span>
-          <span className="text-[11px] text-[#A2C5AC] tracking-wider uppercase">Ready to share</span>
+          <span className="font-serif text-lg tracking-wide text-ivory">Preview Moment</span>
+          <span className="text-[11px] text-pale tracking-wider uppercase">Ready to share</span>
         </div>
       </div>
 
@@ -184,7 +188,7 @@ export function PhotoPreview({
               onChange={(e) => setCaption(e.target.value)}
               placeholder="Add a loving message or note (optional)..."
               maxLength={120}
-              className="w-full rounded-full bg-white/15 border border-white/25 px-4 py-2 text-sm text-white placeholder-white/60 focus:outline-none focus:ring-2 focus:ring-[#E26D5C]"
+              className="w-full rounded-full bg-white/15 border border-white/25 px-4 py-2 text-sm text-white placeholder-white/60 focus:outline-none focus:ring-2 focus:ring-deep"
             />
           </div>
         )}
@@ -213,7 +217,7 @@ export function PhotoPreview({
             type="button"
             onClick={handleUpload}
             disabled={isUploading}
-            className="flex-1 flex items-center justify-center gap-2 py-3 px-5 rounded-full bg-[#E26D5C] text-white font-semibold text-sm tracking-wider uppercase shadow-lg shadow-[#E26D5C]/40 transition active:scale-95 disabled:opacity-50 hover:bg-[#d85c4b]"
+            className="flex-1 flex items-center justify-center gap-2 py-3 px-5 rounded-full bg-deep text-white font-semibold text-sm tracking-wider uppercase shadow-lg shadow-deep/40 transition active:scale-95 disabled:opacity-50 hover:bg-forest"
           >
             <UploadCloud className="h-4 w-4" />
             <span>Upload</span>

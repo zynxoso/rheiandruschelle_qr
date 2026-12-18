@@ -20,11 +20,6 @@ export default async function LiveGalleryPage({ params }: PageProps) {
   }
 
   const coupleNames = event.theme?.coupleNames || event.name;
-  const formattedDate = new Date(event.event_date).toLocaleDateString("en-US", {
-    month: "long",
-    day: "numeric",
-    year: "numeric",
-  });
 
   let initialPhotos: Photo[] = [];
   try {
@@ -48,7 +43,7 @@ export default async function LiveGalleryPage({ params }: PageProps) {
       <WeddingHeader
         eventCode={event.event_code}
         coupleNames={coupleNames}
-        weddingDate={formattedDate}
+        weddingDate={event.event_date}
         activeTab="gallery"
       />
 

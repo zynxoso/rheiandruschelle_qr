@@ -6,30 +6,30 @@ import { FloralFrame } from "@/components/FloralDecoration";
 export default function NotFound() {
   return (
     <FloralFrame showCorners={true}>
-      <div className="flex min-h-screen flex-col items-center justify-center p-6 text-center text-[#242D35]">
-        <div className="max-w-md w-full rounded-3xl bg-white/90 backdrop-blur-md p-8 border border-[#E9DECB] shadow-xl flex flex-col items-center">
-          <div className="h-16 w-16 rounded-full bg-[#E26D5C]/15 flex items-center justify-center text-[#E26D5C] mb-4">
-            <Heart className="h-8 w-8 fill-[#E26D5C]" />
+      <div className="flex min-h-screen flex-col items-center justify-center p-6 text-center text-forest">
+        <div className="max-w-md w-full rounded-3xl bg-paper/95 backdrop-blur-md p-8 border border-pale shadow-xl flex flex-col items-center">
+          <div className="h-16 w-16 rounded-full bg-deep/15 flex items-center justify-center text-deep mb-4">
+            <Heart className="h-8 w-8 fill-deep" />
           </div>
 
-          <span className="font-serif text-xs uppercase tracking-widest text-[#E26D5C] font-semibold">
-            Wedding Moments
+          <span className="font-serif text-xs uppercase tracking-widest text-deep font-semibold">
+            Deo &amp; Romalyn
           </span>
 
-          <h1 className="font-serif text-3xl text-[#242D35] mt-2 font-normal">
+          <h1 className="font-serif text-3xl text-forest mt-2 font-normal">
             Page Not Found
           </h1>
 
-          <p className="font-serif italic text-sm text-[#7C8793] mt-2 leading-relaxed">
+          <p className="font-serif italic text-sm text-muted mt-2 leading-relaxed">
             The wedding page or memory you are looking for is not available or has expired.
           </p>
 
           <Link
             href="/"
-            className="mt-6 flex items-center justify-center gap-2 py-3 px-6 rounded-full bg-[#E26D5C] text-white font-semibold text-xs uppercase tracking-wider shadow-md shadow-[#E26D5C]/35 hover:bg-[#d45d55] active:scale-95 transition"
+            className="mt-6 flex items-center justify-center gap-2 py-3 px-6 rounded-full bg-deep text-white font-semibold text-xs uppercase tracking-wider shadow-md shadow-deep/35 hover:bg-forest active:scale-95 transition"
           >
             <Home className="h-4 w-4" />
-            <span>Return to Wedding Moments</span>
+            <span>Return to the album</span>
           </Link>
         </div>
       </div>

@@ -26,8 +26,8 @@ export function CaptureButton({
       >
         {/* Inner Solid Shutter Core */}
         <div
-          className={`h-16 w-16 rounded-full bg-white transition-all duration-200 group-hover:scale-95 group-active:scale-90 group-active:bg-[#E26D5C] ${
-            isCapturing ? "scale-75 bg-[#E26D5C]" : ""
+          className={`h-16 w-16 rounded-full bg-white transition-all duration-200 group-hover:scale-95 group-active:scale-90 group-active:bg-deep ${
+            isCapturing ? "scale-75 bg-deep" : ""
           }`}
         />
       </button>

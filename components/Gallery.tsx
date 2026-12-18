@@ -3,6 +3,7 @@
 import React, { useEffect, useState, useTransition } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { wedding } from "@/lib/brand";
 import { Camera, Sparkles, RefreshCw, AlertCircle } from "lucide-react";
 import { createClient, getPhotoPublicUrl } from "@/lib/supabase/client";
 import { PhotoLightbox } from "@/components/PhotoLightbox";
@@ -20,7 +21,7 @@ export function Gallery({
   eventId,
   eventCode,
   initialPhotos = [],
-  coupleNames = "Rhein & Ruschelle",
+  coupleNames = wedding.name,
   isAdmin = false,
 }: GalleryProps) {
   const [photos, setPhotos] = useState<Photo[]>(initialPhotos);
@@ -143,24 +144,24 @@ export function Gallery({
   };
 
   return (
-    <div className="w-full max-w-6xl mx-auto px-4 py-8 sm:px-6 sm:py-12">
+    <div className="relative w-full max-w-6xl mx-auto px-4 py-8 sm:px-6 sm:py-12">
       {/* Gallery Heading */}
       <div className="flex flex-col items-center text-center mb-10">
-        <span className="font-serif text-sm tracking-widest text-[#E26D5C] uppercase font-semibold">
+        <span className="font-serif text-sm tracking-widest text-deep uppercase font-semibold">
           {coupleNames}
         </span>
-        <h1 className="font-serif text-3xl sm:text-4xl text-[#242D35] mt-2 tracking-wide font-normal">
-          OUR WEDDING MEMORIES
+        <h1 className="font-serif text-5xl sm:text-6xl text-forest mt-2 tracking-tight font-normal">
+          Our Wedding Album
         </h1>
-        <p className="font-serif italic text-sm text-[#7C8793] mt-2">
-          “Moments captured by our guests”
+        <p className="font-serif italic text-xl text-muted mt-2">
+          Moments captured by our guests
         </p>
 
         {/* Action Controls & Live Indicator */}
         <div className="flex items-center gap-3 mt-6">
           <Link
             href={`/e/${eventCode}/camera`}
-            className="flex items-center gap-2 rounded-full bg-[#E26D5C] px-5 py-2.5 text-xs sm:text-sm font-semibold text-white tracking-wide shadow-md shadow-[#E26D5C]/30 hover:bg-[#d45d55] active:scale-95 transition"
+            className="flex items-center gap-2 rounded-full bg-deep px-5 py-2.5 text-xs sm:text-sm font-semibold text-white tracking-wide shadow-md shadow-deep/30 hover:bg-forest active:scale-95 transition"
           >
             <Camera className="h-4 w-4" />
             <span>Take a Photo</span>
@@ -171,15 +172,15 @@ export function Gallery({
             onClick={fetchPhotos}
             disabled={isRefreshing}
             title="Refresh gallery"
-            className="flex items-center gap-1.5 rounded-full border border-[#E9DECB] bg-white/80 px-3.5 py-2.5 text-xs font-medium text-[#242D35] hover:bg-white active:scale-95 transition"
+            className="flex items-center gap-1.5 rounded-full border border-pale bg-white/80 px-3.5 py-2.5 text-xs font-medium text-forest hover:bg-white active:scale-95 transition"
           >
-            <RefreshCw className={`h-3.5 w-3.5 ${isRefreshing ? "animate-spin text-[#E26D5C]" : ""}`} />
+            <RefreshCw className={`h-3.5 w-3.5 ${isRefreshing ? "animate-spin text-deep" : ""}`} />
             <span className="hidden sm:inline">Refresh</span>
           </button>
 
           {/* Realtime Live Pulse Badge */}
-          <div className="flex items-center gap-1.5 rounded-full bg-[#8DA38B]/15 px-3 py-1.5 text-[11px] font-medium text-[#7A9478]">
-            <span className="h-2 w-2 rounded-full bg-[#8DA38B] animate-pulse" />
+          <div className="flex items-center gap-1.5 rounded-full bg-deep/15 px-3 py-1.5 text-[11px] font-medium text-deep">
+            <span className="h-2 w-2 rounded-full bg-deep animate-pulse" />
             <span>Live Sync</span>
           </div>
         </div>
@@ -191,25 +192,25 @@ export function Gallery({
           {Array.from({ length: 8 }).map((_, i) => (
             <div
               key={i}
-              className="aspect-[3/4] rounded-2xl bg-[#F3EFE6] animate-pulse border border-[#E9DECB]/50"
+              className="aspect-[3/4] rounded-2xl bg-pale animate-pulse border border-pale/50"
             />
           ))}
         </div>
       ) : photos.length === 0 ? (
         /* Empty State */
-        <div className="flex flex-col items-center justify-center text-center py-16 px-4 bg-white/60 backdrop-blur-sm rounded-3xl border border-[#E9DECB]/70 shadow-sm max-w-lg mx-auto">
-          <div className="h-16 w-16 rounded-full bg-[#FDF4EE] flex items-center justify-center text-[#E26D5C] mb-4">
+        <div className="flex flex-col items-center justify-center text-center py-16 px-4 bg-white/60 backdrop-blur-sm rounded-3xl border border-pale/70 shadow-sm max-w-lg mx-auto">
+          <div className="h-16 w-16 rounded-full bg-blush flex items-center justify-center text-deep mb-4">
             <Camera className="h-8 w-8" />
           </div>
-          <h3 className="font-serif text-2xl text-[#242D35]">
+          <h3 className="font-serif text-2xl text-forest">
             No memories captured yet
           </h3>
-          <p className="font-serif italic text-sm text-[#7C8793] mt-2 max-w-xs">
-            “Be the first to share a moment from this special day.”
+          <p className="font-serif italic text-sm text-muted mt-2 max-w-xs">
+            Share the first photo from our day.
           </p>
           <Link
             href={`/e/${eventCode}/camera`}
-            className="mt-6 inline-flex items-center gap-2 rounded-full bg-[#E26D5C] px-6 py-3 text-sm font-semibold text-white shadow-md shadow-[#E26D5C]/30 hover:bg-[#d45d55] active:scale-95 transition"
+            className="mt-6 inline-flex items-center gap-2 rounded-full bg-deep px-6 py-3 text-sm font-semibold text-white shadow-md shadow-deep/30 hover:bg-forest active:scale-95 transition"
           >
             <Camera className="h-4 w-4" />
             <span>Open Camera</span>
@@ -226,8 +227,8 @@ export function Gallery({
               <div
                 key={photo.id}
                 onClick={() => setSelectedPhoto(photo)}
-                className={`group relative aspect-[3/4] cursor-pointer overflow-hidden rounded-2xl bg-[#F3EFE6] border border-[#E9DECB]/80 shadow-sm transition-all duration-300 hover:shadow-lg hover:-translate-y-0.5 active:scale-[0.98] ${
-                  isNew ? "ring-2 ring-[#E26D5C] animate-in zoom-in-95 duration-500" : ""
+                className={`group relative aspect-[3/4] cursor-pointer overflow-hidden rounded-2xl bg-pale border border-pale/80 shadow-sm transition-all duration-300 hover:shadow-lg hover:-translate-y-0.5 active:scale-[0.98] ${
+                  isNew ? "ring-2 ring-deep animate-in zoom-in-95 duration-500" : ""
                 }`}
               >
                 {/* Image */}
@@ -241,7 +242,7 @@ export function Gallery({
 
                 {/* Just Uploaded Badge */}
                 {isNew && (
-                  <div className="absolute top-2 left-2 z-10 flex items-center gap-1 rounded-full bg-[#E26D5C] text-white px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider shadow">
+                  <div className="absolute top-2 left-2 z-10 flex items-center gap-1 rounded-full bg-deep text-white px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider shadow">
                     <Sparkles className="h-2.5 w-2.5" />
                     <span>Just Added</span>
                   </div>
