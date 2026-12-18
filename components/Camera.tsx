@@ -13,6 +13,9 @@ import {
   UploadCloud,
   CheckCircle2,
   Images,
+  Camera as CameraIcon,
+  Play,
+  Loader2,
 } from "lucide-react";
 import confetti from "canvas-confetti";
 import { CaptureButton } from "@/components/CaptureButton";
@@ -27,6 +30,86 @@ interface CameraProps {
   onPhotoUploaded?: (photoId: string) => void;
 }
 
+type CameraStatus = "starting" | "live" | "needs-tap" | "error";
+
+function stopMediaStream(stream: MediaStream | null) {
+  if (!stream) return;
+  stream.getTracks().forEach((track) => track.stop());
+}
+
+function hasLiveVideoTrack(stream: MediaStream | null): boolean {
+  if (!stream || !stream.active) return false;
+  return stream.getVideoTracks().some((track) => track.readyState === "live");
+}
+
+function waitForVideoFrame(video: HTMLVideoElement, timeoutMs: number): Promise<boolean> {
+  if (video.readyState >= 2 && video.videoWidth > 0 && video.videoHeight > 0) {
+    return Promise.resolve(true);
+  }
+
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (ok: boolean) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      video.removeEventListener("loadedmetadata", check);
+      video.removeEventListener("loadeddata", check);
+      video.removeEventListener("canplay", check);
+      video.removeEventListener("playing", check);
+      resolve(ok);
+    };
+
+    const check = () => {
+      if (video.videoWidth > 0 && video.videoHeight > 0 && video.readyState >= 2) {
+        finish(true);
+      }
+    };
+
+    const timer = window.setTimeout(() => {
+      finish(video.videoWidth > 0 && video.videoHeight > 0);
+    }, timeoutMs);
+
+    video.addEventListener("loadedmetadata", check);
+    video.addEventListener("loadeddata", check);
+    video.addEventListener("canplay", check);
+    video.addEventListener("playing", check);
+  });
+}
+
+function canvasToJpegBlob(canvas: HTMLCanvasElement, quality = 0.92): Promise<Blob | null> {
+  return new Promise((resolve) => {
+    const fallbackFromDataUrl = () => {
+      try {
+        const dataUrl = canvas.toDataURL("image/jpeg", quality);
+        const commaIndex = dataUrl.indexOf(",");
+        if (commaIndex === -1) return null;
+        const binary = atob(dataUrl.slice(commaIndex + 1));
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i += 1) {
+          bytes[i] = binary.charCodeAt(i);
+        }
+        return new Blob([bytes], { type: "image/jpeg" });
+      } catch {
+        return null;
+      }
+    };
+
+    if (typeof canvas.toBlob !== "function") {
+      resolve(fallbackFromDataUrl());
+      return;
+    }
+
+    canvas.toBlob(
+      (blob) => {
+        resolve(blob ?? fallbackFromDataUrl());
+      },
+      "image/jpeg",
+      quality
+    );
+  });
+}
+
 export function Camera({
   eventId,
   eventCode,
@@ -36,8 +119,11 @@ export function Camera({
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const nativeCameraInputRef = useRef<HTMLInputElement>(null);
+  const requestIdRef = useRef(0);
+  const mountedRef = useRef(true);
 
-  const [hasPermission, setHasPermission] = useState<boolean | null>(null);
+  const [cameraStatus, setCameraStatus] = useState<CameraStatus>("starting");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [facingMode, setFacingMode] = useState<"environment" | "user">("environment");
 
@@ -57,91 +143,274 @@ export function Camera({
   const [uploadedCount, setUploadedCount] = useState(0);
   const [showSuccessToast, setShowSuccessToast] = useState(false);
 
-  // Stop camera stream cleanly only on full component unmount
+  // Stop active camera stream and detach from video element
   const stopStream = useCallback(() => {
-    if (streamRef.current) {
-      streamRef.current.getTracks().forEach((track) => track.stop());
-      streamRef.current = null;
+    stopMediaStream(streamRef.current);
+    streamRef.current = null;
+    if (videoRef.current) {
+      videoRef.current.srcObject = null;
     }
   }, []);
 
-  // Initialize camera stream
-  const startCamera = useCallback(async () => {
-    // If stream is already active with desired facing mode, do not restart
-    if (streamRef.current && streamRef.current.active) {
-      if (videoRef.current && videoRef.current.srcObject !== streamRef.current) {
-        videoRef.current.srcObject = streamRef.current;
-        await videoRef.current.play().catch(() => {});
-      }
-      return;
-    }
+  // Ensure video element is attached and playing
+  const attachAndPlayStream = useCallback(async (stream: MediaStream) => {
+    const video = videoRef.current;
+    if (!video) return { ok: false as const, reason: "no-video" as const };
 
-    setErrorMessage(null);
+    video.setAttribute("playsinline", "true");
+    video.setAttribute("webkit-playsinline", "true");
+    video.setAttribute("muted", "true");
+    video.playsInline = true;
+    video.muted = true;
+    video.defaultMuted = true;
+    video.autoplay = true;
 
-    if (
-      typeof navigator === "undefined" ||
-      !navigator.mediaDevices ||
-      !navigator.mediaDevices.getUserMedia
-    ) {
-      setHasPermission(false);
-      setErrorMessage(
-        "Direct camera access is not supported by this browser. You can still choose photos from your device gallery below."
-      );
-      return;
+    if (video.srcObject !== stream) {
+      video.srcObject = stream;
     }
 
     try {
-      const constraints: MediaStreamConstraints = {
-        audio: false,
-        video: {
-          facingMode: { ideal: facingMode },
-          width: { ideal: 1920 },
-          height: { ideal: 1080 },
-        },
-      };
-
-      const stream = await navigator.mediaDevices.getUserMedia(constraints);
-      streamRef.current = stream;
-
-      if (videoRef.current) {
-        videoRef.current.setAttribute("playsinline", "true");
-        videoRef.current.setAttribute("webkit-playsinline", "true");
-        videoRef.current.muted = true;
-        videoRef.current.srcObject = stream;
-        await videoRef.current.play().catch((playErr) => {
-          console.warn("Camera video play error:", playErr);
-        });
+      await video.play();
+    } catch (playErr: unknown) {
+      const name = playErr instanceof DOMException ? playErr.name : "";
+      if (name === "NotAllowedError") {
+        return { ok: false as const, reason: "autoplay-blocked" as const };
       }
-      setHasPermission(true);
-    } catch (err: unknown) {
-      console.warn("Camera access error:", err);
-      setHasPermission(false);
-      const isDenied =
-        err instanceof DOMException &&
-        (err.name === "NotAllowedError" || err.name === "PermissionDeniedError");
-      if (isDenied) {
+      // On some mobile browsers, play() throws AbortError before loadedmetadata; retry once after metadata loads
+      await new Promise<void>((resolve) => {
+        const timer = window.setTimeout(resolve, 1200);
+        const onReady = () => {
+          window.clearTimeout(timer);
+          video.removeEventListener("loadedmetadata", onReady);
+          resolve();
+        };
+        if (video.readyState >= 1) {
+          window.clearTimeout(timer);
+          resolve();
+        } else {
+          video.addEventListener("loadedmetadata", onReady, { once: true });
+        }
+      });
+
+      try {
+        await video.play();
+      } catch (retryErr: unknown) {
+        const retryName = retryErr instanceof DOMException ? retryErr.name : "";
+        if (retryName === "NotAllowedError") {
+          return { ok: false as const, reason: "autoplay-blocked" as const };
+        }
+      }
+    }
+
+    const hasFrame = await waitForVideoFrame(video, 2500);
+    if (!hasFrame) {
+      return { ok: false as const, reason: "no-frame" as const };
+    }
+
+    return { ok: true as const };
+  }, []);
+
+  // Initialize camera stream with race protection and mobile constraint fallbacks
+  const startCamera = useCallback(
+    async (targetFacing: "environment" | "user", options?: { forceRestart?: boolean }) => {
+      const requestId = ++requestIdRef.current;
+
+      if (!options?.forceRestart && hasLiveVideoTrack(streamRef.current)) {
+        const attached = await attachAndPlayStream(streamRef.current!);
+        if (requestId !== requestIdRef.current || !mountedRef.current) return;
+        if (attached.ok) {
+          setCameraStatus("live");
+          return;
+        }
+        if (attached.reason === "autoplay-blocked") {
+          setCameraStatus("needs-tap");
+          return;
+        }
+      }
+
+      stopStream();
+      setCameraStatus("starting");
+      setErrorMessage(null);
+
+      if (
+        typeof navigator === "undefined" ||
+        !navigator.mediaDevices ||
+        !navigator.mediaDevices.getUserMedia
+      ) {
+        setCameraStatus("error");
         setErrorMessage(
-          "Camera permission was denied. Please allow camera access in your browser settings or select a photo from your gallery below."
+          "Live camera preview requires a secure browser connection. Use your phone camera or choose a photo from your gallery below."
+        );
+        return;
+      }
+
+      const constraintAttempts: MediaStreamConstraints[] = [
+        {
+          audio: false,
+          video: {
+            facingMode: { ideal: targetFacing },
+            width: { ideal: 1920 },
+            height: { ideal: 1080 },
+          },
+        },
+        {
+          audio: false,
+          video: { facingMode: { ideal: targetFacing } },
+        },
+        { audio: false, video: true },
+      ];
+
+      let lastError: unknown = null;
+
+      for (let i = 0; i < constraintAttempts.length; i += 1) {
+        if (requestId !== requestIdRef.current || !mountedRef.current) return;
+
+        let stream: MediaStream | null = null;
+        try {
+          stream = await navigator.mediaDevices.getUserMedia(constraintAttempts[i]);
+        } catch (err: unknown) {
+          lastError = err;
+          const errName = err instanceof DOMException ? err.name : "";
+
+          if (errName === "NotAllowedError" || errName === "PermissionDeniedError") {
+            break;
+          }
+
+          if (errName === "NotFoundError" || errName === "DevicesNotFoundError") {
+            break;
+          }
+
+          // Android camera hardware sometimes needs a brief moment to release after a previous stream stops
+          if (errName === "NotReadableError" || errName === "AbortError") {
+            await new Promise((r) => window.setTimeout(r, 250));
+          }
+          continue;
+        }
+
+        if (requestId !== requestIdRef.current || !mountedRef.current) {
+          stopMediaStream(stream);
+          return;
+        }
+
+        streamRef.current = stream;
+        const result = await attachAndPlayStream(stream);
+
+        if (requestId !== requestIdRef.current || !mountedRef.current) {
+          stopMediaStream(stream);
+          if (streamRef.current === stream) {
+            streamRef.current = null;
+          }
+          return;
+        }
+
+        if (result.ok) {
+          const videoTrack = stream.getVideoTracks()[0];
+          if (videoTrack) {
+            videoTrack.onended = () => {
+              if (!mountedRef.current || streamRef.current !== stream) return;
+              streamRef.current = null;
+              if (document.visibilityState === "visible") {
+                void startCamera(targetFacing, { forceRestart: true });
+              } else {
+                setCameraStatus("starting");
+              }
+            };
+          }
+          setCameraStatus("live");
+          return;
+        }
+
+        if (result.reason === "autoplay-blocked") {
+          setCameraStatus("needs-tap");
+          return;
+        }
+
+        // Stream opened without producing video frames; release and try a simpler constraint
+        stopStream();
+        lastError = new Error("Camera stream produced no video frames.");
+      }
+
+      if (requestId !== requestIdRef.current || !mountedRef.current) return;
+
+      console.warn("Camera access error:", lastError);
+      setCameraStatus("error");
+      const errName = lastError instanceof DOMException ? lastError.name : "";
+      if (errName === "NotAllowedError" || errName === "PermissionDeniedError") {
+        setErrorMessage(
+          "Camera permission was denied. Allow camera access in your browser settings, or use your phone camera below."
+        );
+      } else if (errName === "NotFoundError" || errName === "DevicesNotFoundError") {
+        setErrorMessage(
+          "No camera was detected on this device. You can still upload a photo from your gallery below."
         );
       } else {
         setErrorMessage(
-          "Unable to start the camera stream. You can upload any photo directly from your device below."
+          "Live camera preview could not start on this browser. Tap Open Phone Camera below to snap a photo directly."
         );
       }
-    }
-  }, [facingMode]);
+    },
+    [attachAndPlayStream, stopStream]
+  );
 
-  // Request camera once on mount, clean up only when leaving page
+  // Tap-to-start handler when mobile browser blocks autoplay
+  const handleResumePlayback = useCallback(async () => {
+    if (hasLiveVideoTrack(streamRef.current) && videoRef.current) {
+      const result = await attachAndPlayStream(streamRef.current!);
+      if (result.ok) {
+        setCameraStatus("live");
+        return;
+      }
+    }
+    void startCamera(facingMode, { forceRestart: true });
+  }, [attachAndPlayStream, facingMode, startCamera]);
+
+  // Start camera on mount and whenever facingMode changes; cancel in-flight calls on cleanup
   useEffect(() => {
-    startCamera();
+    mountedRef.current = true;
+    void startCamera(facingMode, { forceRestart: true });
+
     return () => {
+      requestIdRef.current += 1;
       stopStream();
     };
-  }, [startCamera, stopStream]);
+  }, [facingMode, startCamera, stopStream]);
+
+  // Track final unmount separately for async guards
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      requestIdRef.current += 1;
+      stopStream();
+    };
+  }, [stopStream]);
+
+  // Recover automatically when returning from screen lock, app switch, or native picker
+  useEffect(() => {
+    const handleVisibilityOrReturn = () => {
+      if (document.visibilityState !== "visible") return;
+      const video = videoRef.current;
+      const needsRecovery =
+        !hasLiveVideoTrack(streamRef.current) ||
+        !video ||
+        video.paused ||
+        video.videoWidth === 0;
+
+      if (needsRecovery && cameraStatus !== "error") {
+        void startCamera(facingMode, { forceRestart: !hasLiveVideoTrack(streamRef.current) });
+      }
+    };
+
+    document.addEventListener("visibilitychange", handleVisibilityOrReturn);
+    window.addEventListener("pageshow", handleVisibilityOrReturn);
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibilityOrReturn);
+      window.removeEventListener("pageshow", handleVisibilityOrReturn);
+    };
+  }, [cameraStatus, facingMode, startCamera]);
 
   // Switch between front and rear cameras
   const toggleFacingMode = () => {
-    stopStream();
     setFacingMode((prev) => (prev === "environment" ? "user" : "environment"));
   };
 
@@ -161,54 +430,74 @@ export function Camera({
   };
 
   // Capture current video frame to canvas without stopping the live stream
-  const handleCapture = () => {
-    if (!videoRef.current) return;
-    setIsCapturing(true);
+  const handleCapture = async () => {
+    if (isCapturing) return;
 
-    const video = videoRef.current;
-    const canvas = document.createElement("canvas");
-    canvas.width = video.videoWidth || 1280;
-    canvas.height = video.videoHeight || 720;
-
-    const ctx = canvas.getContext("2d");
-    if (!ctx) {
-      setIsCapturing(false);
+    if (cameraStatus === "needs-tap") {
+      await handleResumePlayback();
       return;
     }
 
-    if (facingMode === "user") {
-      ctx.translate(canvas.width, 0);
-      ctx.scale(-1, 1);
+    const video = videoRef.current;
+    if (!video) return;
+
+    if (video.paused && hasLiveVideoTrack(streamRef.current)) {
+      await video.play().catch(() => {});
     }
 
-    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    if (video.readyState < 2 || video.videoWidth === 0 || video.videoHeight === 0) {
+      // If the live feed has no frame yet, open the phone's native camera as a reliable fallback
+      nativeCameraInputRef.current?.click();
+      return;
+    }
 
-    canvas.toBlob(
-      (blob) => {
-        setIsCapturing(false);
-        if (blob) {
-          const previewUrl = URL.createObjectURL(blob);
-          setCapturedBlob(blob);
-          setCapturedPreviewUrl(previewUrl);
-          // NOTE: DO NOT call stopStream() here! Keep the live stream active in background!
+    setIsCapturing(true);
+    try {
+      const canvas = document.createElement("canvas");
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+
+      if (facingMode === "user") {
+        ctx.translate(canvas.width, 0);
+        ctx.scale(-1, 1);
+      }
+
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+      const blob = await canvasToJpegBlob(canvas, 0.92);
+      if (blob) {
+        if (capturedPreviewUrl) {
+          URL.revokeObjectURL(capturedPreviewUrl);
         }
-      },
-      "image/jpeg",
-      0.95
-    );
+        const previewUrl = URL.createObjectURL(blob);
+        setCapturedBlob(blob);
+        setCapturedPreviewUrl(previewUrl);
+        // NOTE: DO NOT call stopStream() here! Keep the live stream active in background!
+      }
+    } finally {
+      setIsCapturing(false);
+    }
   };
 
-  // Handle fallback file input selection
+  // Handle fallback gallery or native phone camera file selection
   const handleFileSelected = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
+    // Reset input value so capturing/selecting consecutive photos with the same filename still triggers onChange
+    event.target.value = "";
     if (!file) return;
 
+    if (capturedPreviewUrl) {
+      URL.revokeObjectURL(capturedPreviewUrl);
+    }
     const previewUrl = URL.createObjectURL(file);
     setCapturedBlob(file);
     setCapturedPreviewUrl(previewUrl);
   };
 
-  // Retake photo action: simply closes the preview overlay without touching the active stream
+  // Retake photo action: closes the preview overlay and ensures live video stays playing
   const handleRetake = () => {
     if (capturedPreviewUrl) {
       URL.revokeObjectURL(capturedPreviewUrl);
@@ -217,6 +506,10 @@ export function Camera({
     setCapturedPreviewUrl(null);
     setCaption("");
     setUploadError(null);
+
+    if (videoRef.current && hasLiveVideoTrack(streamRef.current) && videoRef.current.paused) {
+      void videoRef.current.play().catch(() => {});
+    }
   };
 
   // Upload photo handler with dual pipeline and auto-reset
@@ -324,11 +617,21 @@ export function Camera({
 
   return (
     <div className="relative flex flex-col h-full w-full bg-black text-white overflow-hidden select-none">
-      {/* Hidden file input for fallback gallery picking (select from photo album) */}
+      {/* Hidden file input for gallery picking (select from photo album) */}
       <input
         type="file"
         ref={fileInputRef}
         accept="image/*"
+        onChange={handleFileSelected}
+        className="hidden"
+      />
+
+      {/* Hidden native mobile camera input fallback */}
+      <input
+        type="file"
+        ref={nativeCameraInputRef}
+        accept="image/*"
+        capture="environment"
         onChange={handleFileSelected}
         className="hidden"
       />
@@ -374,61 +677,131 @@ export function Camera({
         </div>
       )}
 
-      {/* Persistent Live Camera Viewfinder (Always Mounted) */}
-      <div className="relative flex-1 w-full h-full flex items-center justify-center bg-black overflow-hidden">
-        {hasPermission === false ? (
-          <div className="flex flex-col items-center justify-center text-center p-6 max-w-sm mx-auto gap-4 z-10">
-            <div className="h-16 w-16 rounded-full bg-sage/20 flex items-center justify-center text-sage">
-              <AlertCircle className="h-8 w-8" />
-            </div>
+      {/* Persistent Live Camera Viewfinder (Always Mounted so videoRef is never null on retry) */}
+      <div className="relative flex-1 min-h-0 w-full flex items-center justify-center bg-black overflow-hidden">
+        <video
+          ref={videoRef}
+          playsInline
+          autoPlay
+          muted
+          onLoadedData={() => {
+            if (videoRef.current && videoRef.current.videoWidth > 0) {
+              setCameraStatus("live");
+            }
+          }}
+          onCanPlay={() => {
+            if (videoRef.current && videoRef.current.videoWidth > 0) {
+              setCameraStatus("live");
+            }
+          }}
+          onPlaying={() => {
+            if (videoRef.current && videoRef.current.videoWidth > 0) {
+              setCameraStatus("live");
+            }
+          }}
+          className={`h-full w-full object-cover ${
+            facingMode === "user" ? "scale-x-[-1]" : ""
+          }`}
+        />
 
+        {/* Viewfinder Guides (when live feed is active) */}
+        {cameraStatus === "live" && (
+          <div className="pointer-events-none absolute inset-8 border border-white/20 rounded-2xl">
+            <div className="absolute -top-1 -left-1 w-4 h-4 border-t-2 border-l-2 border-white/70" />
+            <div className="absolute -top-1 -right-1 w-4 h-4 border-t-2 border-r-2 border-white/70" />
+            <div className="absolute -bottom-1 -left-1 w-4 h-4 border-b-2 border-l-2 border-white/70" />
+            <div className="absolute -bottom-1 -right-1 w-4 h-4 border-b-2 border-r-2 border-white/70" />
+          </div>
+        )}
+
+        {/* Starting Camera Overlay */}
+        {cameraStatus === "starting" && !capturedPreviewUrl && (
+          <div className="absolute inset-0 z-10 flex flex-col items-center justify-center text-center p-6 gap-4 bg-black/80">
+            <Loader2 className="h-8 w-8 animate-spin text-pale" />
             <div className="flex flex-col gap-1">
-              <h3 className="font-serif text-xl text-white">Camera Access Needed</h3>
-              <p className="text-xs text-white/70 leading-relaxed">
-                {errorMessage || "Please allow camera access to take moments directly."}
-              </p>
+              <span className="font-serif text-lg text-ivory">Starting Camera…</span>
+              <span className="text-xs text-white/65">
+                Allow camera access if prompted
+              </span>
             </div>
+            <button
+              type="button"
+              onClick={() => nativeCameraInputRef.current?.click()}
+              className="mt-2 inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/10 px-4 py-2 text-xs font-medium text-white hover:bg-white/20 active:scale-95 transition"
+            >
+              <CameraIcon className="h-3.5 w-3.5" />
+              <span>Use Phone Camera Instead</span>
+            </button>
+          </div>
+        )}
 
-            <div className="flex flex-col w-full gap-2.5 pt-2">
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="flex items-center justify-center gap-2 w-full py-3 px-4 rounded-full bg-deep text-white text-sm font-semibold tracking-wide shadow-lg shadow-deep/40 active:scale-95 transition"
-              >
-                <ImageUp className="h-4 w-4" />
-                <span>Upload From Gallery</span>
-              </button>
+        {/* Tap to Resume Overlay (when mobile browser blocks autoplay) */}
+        {cameraStatus === "needs-tap" && !capturedPreviewUrl && (
+          <div className="absolute inset-0 z-10 flex flex-col items-center justify-center text-center p-6 gap-4 bg-black/80">
+            <button
+              type="button"
+              onClick={() => void handleResumePlayback()}
+              className="flex items-center justify-center gap-2 rounded-full bg-deep px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-deep/40 hover:bg-forest active:scale-95 transition"
+            >
+              <Play className="h-4 w-4" />
+              <span>Tap to Start Camera</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => nativeCameraInputRef.current?.click()}
+              className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/10 px-4 py-2 text-xs font-medium text-white hover:bg-white/20 active:scale-95 transition"
+            >
+              <CameraIcon className="h-3.5 w-3.5" />
+              <span>Open Phone Camera</span>
+            </button>
+          </div>
+        )}
 
-              <button
-                type="button"
-                onClick={startCamera}
-                className="flex items-center justify-center gap-2 w-full py-2.5 px-4 rounded-full border border-white/20 bg-white/10 text-white text-xs font-medium hover:bg-white/20 active:scale-95 transition"
-              >
-                <RefreshCw className="h-3.5 w-3.5" />
-                <span>Try Camera Again</span>
-              </button>
+        {/* Error / Fallback Overlay */}
+        {cameraStatus === "error" && !capturedPreviewUrl && (
+          <div className="absolute inset-0 z-10 flex items-center justify-center bg-black p-6">
+            <div className="flex flex-col items-center justify-center text-center max-w-sm mx-auto gap-4">
+              <div className="h-16 w-16 rounded-full bg-sage/20 flex items-center justify-center text-sage">
+                <AlertCircle className="h-8 w-8" />
+              </div>
+
+              <div className="flex flex-col gap-1">
+                <h3 className="font-serif text-xl text-white">Camera Access Needed</h3>
+                <p className="text-xs text-white/70 leading-relaxed">
+                  {errorMessage || "Please allow camera access to take moments directly."}
+                </p>
+              </div>
+
+              <div className="flex flex-col w-full gap-2.5 pt-2">
+                <button
+                  type="button"
+                  onClick={() => nativeCameraInputRef.current?.click()}
+                  className="flex items-center justify-center gap-2 w-full py-3 px-4 rounded-full bg-deep text-white text-sm font-semibold tracking-wide shadow-lg shadow-deep/40 active:scale-95 transition"
+                >
+                  <CameraIcon className="h-4 w-4" />
+                  <span>Open Phone Camera</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="flex items-center justify-center gap-2 w-full py-2.5 px-4 rounded-full border border-white/25 bg-white/15 text-white text-xs font-medium hover:bg-white/25 active:scale-95 transition"
+                >
+                  <ImageUp className="h-4 w-4" />
+                  <span>Upload From Gallery</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => void startCamera(facingMode, { forceRestart: true })}
+                  className="flex items-center justify-center gap-2 w-full py-2.5 px-4 rounded-full border border-white/20 bg-white/10 text-white text-xs font-medium hover:bg-white/20 active:scale-95 transition"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" />
+                  <span>Try Live Camera Again</span>
+                </button>
+              </div>
             </div>
           </div>
-        ) : (
-          <>
-            <video
-              ref={videoRef}
-              playsInline
-              autoPlay
-              muted
-              className={`h-full w-full object-cover ${
-                facingMode === "user" ? "scale-x-[-1]" : ""
-              }`}
-            />
-
-            {/* Viewfinder Guides */}
-            <div className="pointer-events-none absolute inset-8 border border-white/20 rounded-2xl">
-              <div className="absolute -top-1 -left-1 w-4 h-4 border-t-2 border-l-2 border-white/70" />
-              <div className="absolute -top-1 -right-1 w-4 h-4 border-t-2 border-r-2 border-white/70" />
-              <div className="absolute -bottom-1 -left-1 w-4 h-4 border-b-2 border-l-2 border-white/70" />
-              <div className="absolute -bottom-1 -right-1 w-4 h-4 border-b-2 border-r-2 border-white/70" />
-            </div>
-          </>
         )}
 
         {/* Captured Photo Preview Overlay (Rendered directly on top without unmounting video) */}
@@ -483,7 +856,7 @@ export function Camera({
                     onChange={(e) => setCaption(e.target.value)}
                     placeholder="Add a caption (optional)"
                     maxLength={120}
-                    className="w-full rounded-full bg-white/15 border border-white/25 px-4 py-2 text-base text-white placeholder-white/60 focus:outline-none focus:ring-2 focus:ring-deep"
+                    className="w-full select-text rounded-full bg-white/15 border border-white/25 px-4 py-2 text-base text-white placeholder-white/60 focus:outline-none focus:ring-2 focus:ring-deep"
                   />
                 </div>
               )}
@@ -524,8 +897,8 @@ export function Camera({
       </div>
 
       {/* Bottom Shutter Bar (Visible when not reviewing a photo) */}
-      {!capturedPreviewUrl && hasPermission !== false && (
-        <div className="relative z-20 flex items-center justify-around p-6 bg-gradient-to-t from-black/90 via-black/60 to-transparent pb-8">
+      {!capturedPreviewUrl && cameraStatus !== "error" && (
+        <div className="relative z-20 flex shrink-0 items-center justify-around px-6 pt-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] bg-gradient-to-t from-black/90 via-black/60 to-transparent">
           {/* File Picker Fallback Button */}
           <button
             type="button"
@@ -539,8 +912,8 @@ export function Camera({
 
           {/* Large Shutter Button */}
           <CaptureButton
-            onClick={handleCapture}
-            disabled={!hasPermission}
+            onClick={() => void handleCapture()}
+            disabled={cameraStatus === "starting"}
             isCapturing={isCapturing}
           />
 
