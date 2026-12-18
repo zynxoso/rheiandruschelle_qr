@@ -46,13 +46,19 @@ export function PhotoLightbox({
 
   const handleDownload = async () => {
     if (!photo) return;
+    const lowerPath = photo.storage_path.toLowerCase();
+    const ext = lowerPath.endsWith(".webp")
+      ? "webp"
+      : lowerPath.endsWith(".png")
+        ? "png"
+        : "jpg";
     try {
       const response = await fetch(publicUrl);
       const blob = await response.blob();
       const blobUrl = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = blobUrl;
-      a.download = `wedding_moment_${photo.id.slice(0, 8)}.webp`;
+      a.download = `wedding_moment_${photo.id.slice(0, 8)}.${ext}`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);

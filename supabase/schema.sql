@@ -20,6 +20,7 @@ CREATE TABLE IF NOT EXISTS public.events (
     "background": "#FFF9F2"
   }'::jsonb,
   is_active BOOLEAN NOT NULL DEFAULT true,
+  drive_folder_id TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
@@ -29,9 +30,29 @@ CREATE TABLE IF NOT EXISTS public.photos (
   guest_id UUID,
   storage_path TEXT NOT NULL,
   caption TEXT,
+  drive_file_id TEXT,
+  drive_sync_status TEXT NOT NULL DEFAULT 'pending' CHECK (drive_sync_status IN ('pending', 'synced', 'failed')),
+  drive_sync_error TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   deleted_at TIMESTAMPTZ
 );
+
+-- Idempotent upgrades for existing databases
+ALTER TABLE public.events ADD COLUMN IF NOT EXISTS drive_folder_id TEXT;
+ALTER TABLE public.photos ADD COLUMN IF NOT EXISTS drive_file_id TEXT;
+ALTER TABLE public.photos ADD COLUMN IF NOT EXISTS drive_sync_status TEXT NOT NULL DEFAULT 'pending';
+ALTER TABLE public.photos ADD COLUMN IF NOT EXISTS drive_sync_error TEXT;
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'photos_drive_sync_status_check'
+  ) THEN
+    ALTER TABLE public.photos
+      ADD CONSTRAINT photos_drive_sync_status_check
+      CHECK (drive_sync_status IN ('pending', 'synced', 'failed'));
+  END IF;
+END $$;
 
 CREATE TABLE IF NOT EXISTS public.guests (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -44,6 +65,7 @@ CREATE TABLE IF NOT EXISTS public.guests (
 CREATE INDEX IF NOT EXISTS idx_events_code ON public.events(event_code);
 CREATE INDEX IF NOT EXISTS idx_photos_event_created ON public.photos(event_id, created_at DESC) WHERE deleted_at IS NULL;
 CREATE INDEX IF NOT EXISTS idx_photos_deleted ON public.photos(deleted_at);
+CREATE INDEX IF NOT EXISTS idx_photos_drive_sync ON public.photos(event_id, drive_sync_status) WHERE deleted_at IS NULL;
 CREATE INDEX IF NOT EXISTS idx_guests_event ON public.guests(event_id, anonymous_user_id);
 
 -- 4. Enable Row Level Security (RLS)

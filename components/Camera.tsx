@@ -20,7 +20,7 @@ import confetti from "canvas-confetti";
 import { CaptureButton } from "@/components/CaptureButton";
 import { UploadProgress } from "@/components/UploadProgress";
 import { compressImage } from "@/lib/image/compress";
-import { createClient, getOrCreateGuestSession } from "@/lib/supabase/client";
+import { getOrCreateGuestSession } from "@/lib/supabase/client";
 
 interface CameraProps {
   eventId: string;
@@ -511,7 +511,7 @@ export function Camera({
     }
   };
 
-  // Upload photo handler with dual pipeline and auto-reset
+  // Upload photo through /api/upload so Supabase saves first and Google Drive mirrors in the background
   const handleUpload = async () => {
     if (!capturedBlob || isUploading) return;
 
@@ -521,71 +521,43 @@ export function Camera({
     setUploadStatus("Compressing photo...");
 
     try {
-      // 1. Client-side Image Compression to WebP
+      // 1. Client-side high-quality JPEG compression (2048px max, 0.85 quality)
       const compressed = await compressImage(capturedBlob, {
-        maxDimension: 1600,
-        quality: 0.8,
+        maxDimension: 2048,
+        quality: 0.85,
       });
 
       setUploadProgress(50);
       setUploadStatus("Saving to wedding gallery...");
 
-      const supabase = createClient();
       const guestId = await getOrCreateGuestSession();
-      const photoId = crypto.randomUUID();
-      const storagePath = `${eventId}/${photoId}.webp`;
 
-      let uploadedSuccessfully = false;
-
-      // 2. Direct client upload attempt
-      const { error: storageError } = await supabase.storage
-        .from("wedding-photos")
-        .upload(storagePath, compressed.file, {
-          contentType: "image/webp",
-          cacheControl: "3600",
-          upsert: true,
-        });
-
-      if (!storageError) {
-        const { error: dbError } = await supabase.from("photos").insert({
-          id: photoId,
-          event_id: eventId,
-          guest_id: guestId,
-          storage_path: storagePath,
-          caption: caption.trim() || null,
-          created_at: new Date().toISOString(),
-        });
-
-        if (!dbError) {
-          uploadedSuccessfully = true;
-        }
+      // 2. Upload via server API route (saves to Supabase Storage + DB, then mirrors to Google Drive via after())
+      const formData = new FormData();
+      formData.append("file", compressed.file);
+      formData.append("eventId", eventId);
+      formData.append("guestId", guestId);
+      if (caption.trim()) {
+        formData.append("caption", caption.trim());
       }
 
-      // 3. Fallback via server API route if client upload encountered RLS
-      if (!uploadedSuccessfully) {
-        setUploadStatus("Connecting via server route...");
-        const formData = new FormData();
-        formData.append("file", compressed.file);
-        formData.append("eventId", eventId);
-        formData.append("guestId", guestId);
-        if (caption.trim()) {
-          formData.append("caption", caption.trim());
-        }
+      const res = await fetch("/api/upload", {
+        method: "POST",
+        body: formData,
+      });
 
-        const res = await fetch("/api/upload", {
-          method: "POST",
-          body: formData,
-        });
-
-        const json = await res.json();
-        if (!res.ok || json.error) {
-          throw new Error(
-            json.error || "Upload failed. Please verify your connection."
-          );
-        }
+      const json = (await res.json()) as {
+        success?: boolean;
+        photoId?: string;
+        error?: string;
+      };
+      if (!res.ok || json.error || !json.photoId) {
+        throw new Error(
+          json.error || "Upload failed. Please verify your connection."
+        );
       }
 
-      // 4. Success celebration
+      // 3. Success celebration
       setUploadProgress(100);
       setUploadStatus("Added to gallery!");
       triggerCelebration();
@@ -594,10 +566,10 @@ export function Camera({
       setShowSuccessToast(true);
 
       if (onPhotoUploaded) {
-        onPhotoUploaded(photoId);
+        onPhotoUploaded(json.photoId);
       }
 
-      // 5. Automatically dismiss preview overlay after 1.2s and return to live camera
+      // 4. Automatically dismiss preview overlay after 1.2s and return to live camera
       setTimeout(() => {
         handleRetake();
         setIsUploading(false);

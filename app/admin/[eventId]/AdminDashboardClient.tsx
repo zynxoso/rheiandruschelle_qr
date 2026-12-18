@@ -4,29 +4,39 @@ import { formatDate } from "@/lib/brand";
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import {
-  Camera,
   Image as ImageIcon,
   QrCode,
-  Lock,
-  Unlock,
   Trash2,
   RotateCcw,
-  CheckCircle,
   ExternalLink,
   Power,
   HardDrive,
   Images,
-  Sparkles,
   Copy,
   Check,
+  Cloud,
+  RefreshCw,
+  AlertCircle,
+  FolderOpen,
+  EyeOff,
 } from "lucide-react";
 import { createClient, getPhotoPublicUrl } from "@/lib/supabase/client";
 import { QRCodeCard } from "@/components/QRCodeCard";
-import type { WeddingEvent, Photo } from "@/types/database";
+import type { WeddingEvent, Photo, DriveSyncStatus } from "@/types/database";
 
 interface AdminDashboardClientProps {
   initialEvent: WeddingEvent;
   initialPhotos: Photo[];
+}
+
+function getEffectiveDriveStatus(photo: Photo): DriveSyncStatus {
+  if (photo.drive_sync_status === "synced" || photo.drive_file_id) {
+    return "synced";
+  }
+  if (photo.drive_sync_status === "failed") {
+    return "failed";
+  }
+  return "pending";
 }
 
 export function AdminDashboardClient({
@@ -35,19 +45,27 @@ export function AdminDashboardClient({
 }: AdminDashboardClientProps) {
   const [event, setEvent] = useState<WeddingEvent>(initialEvent);
   const [photos, setPhotos] = useState<Photo[]>(initialPhotos);
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(true);
-  const [passphraseInput, setPassphraseInput] = useState("");
-  const [passphraseError, setPassphraseError] = useState("");
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
   const [filter, setFilter] = useState<"all" | "active" | "deleted">("active");
   const [copiedLink, setCopiedLink] = useState(false);
+  const [deletingPhotoId, setDeletingPhotoId] = useState<string | null>(null);
+  const [actionMessage, setActionMessage] = useState<{ type: "info" | "error"; text: string } | null>(null);
+  const [isSyncingDrive, setIsSyncingDrive] = useState(false);
 
   const coupleNames = event.theme?.coupleNames || event.name;
   const activePhotos = photos.filter((p) => !p.deleted_at);
   const deletedPhotos = photos.filter((p) => p.deleted_at);
 
-  // Storage estimate in Megabytes (~250 KB per compressed WebP)
-  const estimatedStorageMb = ((photos.length * 250) / 1024).toFixed(1);
+  const driveSyncedCount = activePhotos.filter((p) => getEffectiveDriveStatus(p) === "synced").length;
+  const driveFailedCount = activePhotos.filter((p) => getEffectiveDriveStatus(p) === "failed").length;
+  const drivePendingCount = activePhotos.length - driveSyncedCount - driveFailedCount;
+  const unsyncedCount = drivePendingCount + driveFailedCount;
+  const driveFolderUrl = event.drive_folder_id
+    ? `https://drive.google.com/drive/folders/${encodeURIComponent(event.drive_folder_id)}`
+    : null;
+
+  // Storage estimate in Megabytes (~400 KB per high-quality 2048px JPEG)
+  const estimatedStorageMb = ((photos.length * 400) / 1024).toFixed(1);
 
   // Toggle active/inactive event state
   const handleToggleEventStatus = async () => {
@@ -84,19 +102,113 @@ export function AdminDashboardClient({
     }
   };
 
-  // Moderation: Permanent delete
+  // Moderation: Permanent delete via server API route (deletes from Supabase and moves Drive copy to Trash)
   const handlePermanentDelete = async (photo: Photo) => {
-    if (!confirm("Are you sure you want to permanently delete this photo?")) return;
+    if (!confirm("Permanently delete this photo from Supabase and move its Google Drive copy to Trash?")) {
+      return;
+    }
 
-    const supabase = createClient();
-    // 1. Delete from storage bucket
-    await supabase.storage.from("wedding-photos").remove([photo.storage_path]);
+    setDeletingPhotoId(photo.id);
+    setActionMessage(null);
+    try {
+      const res = await fetch(`/api/admin/photos/${encodeURIComponent(photo.id)}`, {
+        method: "DELETE",
+      });
+      const json = (await res.json()) as {
+        success?: boolean;
+        driveTrashed?: boolean;
+        driveWarning?: string;
+        error?: string;
+      };
 
-    // 2. Delete database row
-    const { error } = await supabase.from("photos").delete().eq("id", photo.id);
+      if (!res.ok || json.error) {
+        throw new Error(json.error || "Failed to permanently delete photo.");
+      }
 
-    if (!error) {
       setPhotos((prev) => prev.filter((p) => p.id !== photo.id));
+      if (json.driveWarning) {
+        setActionMessage({
+          type: "info",
+          text: `Removed from Supabase. Drive note: ${json.driveWarning}`,
+        });
+      }
+    } catch (err: unknown) {
+      setActionMessage({
+        type: "error",
+        text: err instanceof Error ? err.message : "Could not permanently delete photo.",
+      });
+    } finally {
+      setDeletingPhotoId(null);
+    }
+  };
+
+  // Sync or retry unsynced/failed photos (and backfill pre-existing Supabase photos) to Google Drive
+  const handleDriveSync = async () => {
+    if (isSyncingDrive) return;
+    setIsSyncingDrive(true);
+    setActionMessage(null);
+
+    try {
+      const res = await fetch(`/api/admin/events/${encodeURIComponent(event.id)}/drive-sync`, {
+        method: "POST",
+      });
+      const json = (await res.json()) as {
+        success?: boolean;
+        driveFolderId?: string;
+        syncedCount?: number;
+        failedCount?: number;
+        remainingCount?: number;
+        updatedPhotos?: Array<{
+          id: string;
+          drive_file_id: string | null;
+          drive_sync_status: DriveSyncStatus;
+          drive_sync_error: string | null;
+        }>;
+        error?: string;
+      };
+
+      if (!res.ok || json.error) {
+        throw new Error(json.error || "Google Drive sync failed.");
+      }
+
+      if (json.driveFolderId && json.driveFolderId !== event.drive_folder_id) {
+        setEvent((prev) => ({ ...prev, drive_folder_id: json.driveFolderId }));
+      }
+
+      if (json.updatedPhotos && json.updatedPhotos.length > 0) {
+        const updatesById = new Map(json.updatedPhotos.map((u) => [u.id, u]));
+        setPhotos((prev) =>
+          prev.map((p) => {
+            const updated = updatesById.get(p.id);
+            if (!updated) return p;
+            return {
+              ...p,
+              drive_file_id: updated.drive_file_id,
+              drive_sync_status: updated.drive_sync_status,
+              drive_sync_error: updated.drive_sync_error,
+            };
+          })
+        );
+      }
+
+      const synced = json.syncedCount ?? 0;
+      const failed = json.failedCount ?? 0;
+      const remaining = json.remainingCount ?? 0;
+      const parts = [`Synced ${synced} photo${synced === 1 ? "" : "s"} to Google Drive`];
+      if (failed > 0) parts.push(`${failed} failed`);
+      if (remaining > 0) parts.push(`${remaining} remaining (click Sync again for next batch)`);
+
+      setActionMessage({
+        type: failed > 0 ? "error" : "info",
+        text: `${parts.join(", ")}.`,
+      });
+    } catch (err: unknown) {
+      setActionMessage({
+        type: "error",
+        text: err instanceof Error ? err.message : "Could not sync photos to Google Drive.",
+      });
+    } finally {
+      setIsSyncingDrive(false);
     }
   };
 
@@ -127,7 +239,7 @@ export function AdminDashboardClient({
         <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-deep text-white shadow-sm">
-              <Sparkles className="h-5 w-5" />
+              <Images className="h-5 w-5" aria-hidden="true" />
             </span>
             <div>
               <div className="flex items-center gap-2">
@@ -220,7 +332,7 @@ export function AdminDashboardClient({
             <span className="font-serif text-3xl sm:text-4xl text-forest mt-2 font-normal">
               {estimatedStorageMb} <span className="text-lg">MB</span>
             </span>
-            <span className="text-[11px] text-muted mt-1">WebP compressed</span>
+            <span className="text-[11px] text-muted mt-1">2048px JPEG archive</span>
           </div>
 
           <div className="rounded-2xl bg-paper p-5 border border-pale shadow-xs flex flex-col">
@@ -242,6 +354,102 @@ export function AdminDashboardClient({
           </div>
         </div>
 
+        {/* Google Drive Backup Summary Card */}
+        <section className="rounded-3xl bg-paper p-6 sm:p-7 border border-pale shadow-xs flex flex-col gap-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-start gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-deep/15 text-deep">
+                <Cloud className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <div>
+                <h2 className="font-serif text-2xl text-forest font-normal">
+                  Google Drive Backup
+                </h2>
+                <p className="text-xs text-muted mt-0.5">
+                  New guest photos mirror automatically after saving to Supabase. Hiding a photo keeps its Drive copy; permanent deletion moves it to Drive Trash.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {driveFolderUrl && (
+                <a
+                  href={driveFolderUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-pale bg-ivory px-4 py-2 text-xs font-semibold text-forest hover:bg-white transition-colors"
+                >
+                  <FolderOpen className="h-3.5 w-3.5 text-deep" aria-hidden="true" />
+                  <span>Open Drive Folder</span>
+                  <ExternalLink className="h-3 w-3 text-muted" aria-hidden="true" />
+                </a>
+              )}
+
+              <button
+                type="button"
+                onClick={() => void handleDriveSync()}
+                disabled={isSyncingDrive}
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-deep px-4 py-2 text-xs font-semibold text-white hover:bg-forest active:scale-95 transition-colors disabled:opacity-60"
+              >
+                <RefreshCw
+                  className={`h-3.5 w-3.5 ${isSyncingDrive ? "animate-spin motion-reduce:animate-none" : ""}`}
+                  aria-hidden="true"
+                />
+                <span>
+                  {isSyncingDrive
+                    ? "Syncing…"
+                    : unsyncedCount > 0
+                      ? `Sync / Retry Unsynced (${unsyncedCount})`
+                      : "Sync / Verify Drive"}
+                </span>
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-3 gap-3">
+            <div className="rounded-2xl bg-ivory p-4 border border-pale">
+              <span className="text-xs text-muted font-medium">Synced</span>
+              <p className="font-serif text-2xl sm:text-3xl text-deep mt-1 tabular-nums">
+                {driveSyncedCount}
+              </p>
+            </div>
+            <div className="rounded-2xl bg-ivory p-4 border border-pale">
+              <span className="text-xs text-muted font-medium">Pending</span>
+              <p className="font-serif text-2xl sm:text-3xl text-forest mt-1 tabular-nums">
+                {drivePendingCount}
+              </p>
+            </div>
+            <div className="rounded-2xl bg-ivory p-4 border border-pale">
+              <span className="text-xs text-muted font-medium">Failed</span>
+              <p
+                className={`font-serif text-2xl sm:text-3xl mt-1 tabular-nums ${
+                  driveFailedCount > 0 ? "text-red-700" : "text-forest"
+                }`}
+              >
+                {driveFailedCount}
+              </p>
+            </div>
+          </div>
+
+          {actionMessage && (
+            <div
+              role={actionMessage.type === "error" ? "alert" : "status"}
+              className={`flex items-start gap-2 rounded-xl border px-4 py-3 text-xs ${
+                actionMessage.type === "error"
+                  ? "border-red-300 bg-red-50 text-red-800"
+                  : "border-pale bg-ivory text-forest"
+              }`}
+            >
+              {actionMessage.type === "error" ? (
+                <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-red-700" aria-hidden="true" />
+              ) : (
+                <Cloud className="h-4 w-4 shrink-0 mt-0.5 text-deep" aria-hidden="true" />
+              )}
+              <span>{actionMessage.text}</span>
+            </div>
+          )}
+        </section>
+
         {/* Printable QR Code Card Section */}
         <section className="flex flex-col lg:flex-row gap-8 items-start bg-white/60 p-6 sm:p-8 rounded-3xl border border-pale">
           <div className="flex-1 flex flex-col gap-4">
@@ -262,7 +470,7 @@ export function AdminDashboardClient({
             <div className="flex flex-col gap-2 pt-2 text-xs text-forest/80 break-all font-mono bg-ivory p-4 rounded-xl border border-pale">
               <div><strong>Direct URL:</strong> {guestUrl}</div>
               <div><strong>Event Slug:</strong> {event.event_code}</div>
-              <div><strong>Compression:</strong> Client-side 1600px WebP</div>
+              <div><strong>Compression:</strong> Client-side 2048px JPEG (0.85) + Drive mirror</div>
             </div>
           </div>
 
@@ -332,6 +540,8 @@ export function AdminDashboardClient({
               {displayedPhotos.map((photo) => {
                 const publicUrl = getPhotoPublicUrl(photo.storage_path);
                 const isDeleted = !!photo.deleted_at;
+                const driveStatus = getEffectiveDriveStatus(photo);
+                const isDeletingThis = deletingPhotoId === photo.id;
 
                 return (
                   <div
@@ -347,32 +557,55 @@ export function AdminDashboardClient({
                       className="h-full w-full object-cover"
                     />
 
-                    {/* Status Badge */}
-                    {isDeleted && (
-                      <div className="absolute top-2 left-2 rounded-full bg-red-600/90 text-white px-2 py-0.5 text-[10px] font-semibold tracking-wider uppercase">
-                        Hidden
-                      </div>
-                    )}
+                    {/* Status Badges */}
+                    <div className="absolute top-2 left-2 flex flex-wrap gap-1">
+                      {isDeleted && (
+                        <span className="rounded-full bg-red-600/90 text-white px-2 py-0.5 text-[10px] font-semibold">
+                          Hidden
+                        </span>
+                      )}
+                      {!isDeleted && (
+                        <span
+                          title={photo.drive_sync_error || `Google Drive: ${driveStatus}`}
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                            driveStatus === "synced"
+                              ? "bg-deep/90 text-white"
+                              : driveStatus === "failed"
+                                ? "bg-red-700/90 text-white"
+                                : "bg-black/65 text-ivory"
+                          }`}
+                        >
+                          {driveStatus === "synced"
+                            ? "Drive Synced"
+                            : driveStatus === "failed"
+                              ? "Drive Failed"
+                              : "Drive Pending"}
+                        </span>
+                      )}
+                    </div>
 
                     {/* Hover Overlay Controls */}
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex flex-col justify-between p-3 text-white">
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity flex flex-col justify-between p-3 text-white">
                       <div className="flex justify-end gap-1.5">
                         <button
                           type="button"
                           onClick={() => handleTogglePhotoDelete(photo)}
-                          title={isDeleted ? "Restore photo to gallery" : "Hide photo from gallery"}
+                          title={isDeleted ? "Restore photo to gallery" : "Hide photo from gallery (keeps Drive copy)"}
+                          aria-label={isDeleted ? "Restore photo to gallery" : "Hide photo from gallery"}
                           className={`rounded-full p-2 text-white transition active:scale-95 ${
-                            isDeleted ? "bg-deep hover:bg-deep" : "bg-amber-600 hover:bg-amber-700"
+                            isDeleted ? "bg-deep hover:bg-forest" : "bg-amber-600 hover:bg-amber-700"
                           }`}
                         >
-                          {isDeleted ? <RotateCcw className="h-3.5 w-3.5" /> : <Trash2 className="h-3.5 w-3.5" />}
+                          {isDeleted ? <RotateCcw className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
                         </button>
 
                         <button
                           type="button"
-                          onClick={() => handlePermanentDelete(photo)}
-                          title="Permanently erase photo and file"
-                          className="rounded-full bg-red-700 p-2 text-white hover:bg-red-800 transition active:scale-95"
+                          onClick={() => void handlePermanentDelete(photo)}
+                          disabled={isDeletingThis}
+                          title="Permanently delete from Supabase and move Drive copy to Trash"
+                          aria-label="Permanently delete photo"
+                          className="rounded-full bg-red-700 p-2 text-white hover:bg-red-800 transition active:scale-95 disabled:opacity-50"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>

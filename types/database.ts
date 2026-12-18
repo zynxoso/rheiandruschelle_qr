@@ -32,6 +32,8 @@ export type WeddingTheme = {
   [key: string]: unknown;
 };
 
+export type DriveSyncStatus = "pending" | "synced" | "failed";
+
 export type WeddingEvent = {
   id: string;
   name: string;
@@ -40,6 +42,7 @@ export type WeddingEvent = {
   cover_image: string | null;
   theme: WeddingTheme | null;
   is_active: boolean;
+  drive_folder_id?: string | null;
   created_at: string;
   [key: string]: unknown;
 };
@@ -50,6 +53,9 @@ export type Photo = {
   guest_id: string | null;
   storage_path: string;
   caption?: string | null;
+  drive_file_id?: string | null;
+  drive_sync_status?: DriveSyncStatus | null;
+  drive_sync_error?: string | null;
   created_at: string;
   deleted_at: string | null;
   [key: string]: unknown;
@@ -76,6 +82,7 @@ export type Database = {
           cover_image?: string | null;
           theme?: WeddingTheme | Json | null;
           is_active?: boolean;
+          drive_folder_id?: string | null;
           created_at?: string;
           [key: string]: unknown;
         };
@@ -87,6 +94,7 @@ export type Database = {
           cover_image?: string | null;
           theme?: WeddingTheme | Json | null;
           is_active?: boolean;
+          drive_folder_id?: string | null;
           created_at?: string;
           [key: string]: unknown;
         };
@@ -100,6 +108,9 @@ export type Database = {
           guest_id?: string | null;
           storage_path: string;
           caption?: string | null;
+          drive_file_id?: string | null;
+          drive_sync_status?: DriveSyncStatus | null;
+          drive_sync_error?: string | null;
           created_at?: string;
           deleted_at?: string | null;
           [key: string]: unknown;
@@ -110,6 +121,9 @@ export type Database = {
           guest_id?: string | null;
           storage_path?: string;
           caption?: string | null;
+          drive_file_id?: string | null;
+          drive_sync_status?: DriveSyncStatus | null;
+          drive_sync_error?: string | null;
           created_at?: string;
           deleted_at?: string | null;
           [key: string]: unknown;
