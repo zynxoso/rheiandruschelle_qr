@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useEffect } from "react";
-import { X, Download, Trash2, Calendar, User } from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
+import { X, Download, Trash2, Calendar } from "lucide-react";
 import { getPhotoPublicUrl } from "@/lib/supabase/client";
 import type { Photo } from "@/types/database";
 
@@ -18,29 +18,34 @@ export function PhotoLightbox({
   onClose,
   onDelete,
 }: PhotoLightboxProps) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+
+    setConfirmDelete(false);
+
     if (photo) {
-      document.body.style.overflow = "hidden";
-      window.addEventListener("keydown", handleKeyDown);
+      if (!dialog.open) {
+        dialog.showModal();
+      }
+    } else if (dialog.open) {
+      dialog.close();
     }
-    return () => {
-      document.body.style.overflow = "auto";
-      window.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [photo, onClose]);
+  }, [photo]);
 
-  if (!photo) return null;
-
-  const publicUrl = getPhotoPublicUrl(photo.storage_path);
-  const formattedDate = new Date(photo.created_at).toLocaleTimeString([], {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+  const publicUrl = photo ? getPhotoPublicUrl(photo.storage_path) : "";
+  const formattedDate = photo
+    ? new Date(photo.created_at).toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+      })
+    : "";
 
   const handleDownload = async () => {
+    if (!photo) return;
     try {
       const response = await fetch(publicUrl);
       const blob = await response.blob();
@@ -58,75 +63,101 @@ export function PhotoLightbox({
   };
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      className="fixed inset-0 z-50 flex flex-col bg-black/95 backdrop-blur-md animate-in fade-in duration-200"
+    <dialog
+      ref={dialogRef}
+      aria-label={photo?.caption ? `Photo: ${photo.caption}` : "Wedding photo preview"}
+      onClose={onClose}
+      onClick={(e) => {
+        if (e.target === dialogRef.current) {
+          dialogRef.current.close();
+        }
+      }}
+      className="m-0 h-dvh w-screen max-h-none max-w-none bg-black/95 p-0 text-white backdrop:bg-black/90"
     >
-      {/* Lightbox Header Bar */}
-      <div className="flex items-center justify-between p-4 bg-gradient-to-b from-black/80 to-transparent text-white z-10">
-        <div className="flex items-center gap-2 text-xs text-pale">
-          <Calendar className="h-3.5 w-3.5 text-blush" />
-          <span>{formattedDate}</span>
-        </div>
+      {photo && (
+        <div className="flex h-full w-full flex-col">
+          {/* Lightbox Header Bar */}
+          <div className="z-10 flex items-center justify-between bg-gradient-to-b from-black/80 to-transparent p-4 text-white">
+            <div className="flex items-center gap-2 text-xs text-pale">
+              <Calendar className="h-3.5 w-3.5 text-blush" aria-hidden="true" />
+              <time dateTime={photo.created_at}>{formattedDate}</time>
+            </div>
 
-        <div className="flex items-center gap-2">
-          {/* Download Button */}
-          <button
-            type="button"
-            onClick={handleDownload}
-            aria-label="Download wedding photo"
-            className="flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1.5 text-xs text-white hover:bg-white/25 transition active:scale-95"
-          >
-            <Download className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Save</span>
-          </button>
+            <div className="flex items-center gap-2">
+              {/* Download Button */}
+              <button
+                type="button"
+                onClick={handleDownload}
+                aria-label="Download wedding photo"
+                className="flex min-h-11 items-center gap-1.5 rounded-full bg-white/15 px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-white/25 active:scale-95"
+              >
+                <Download className="h-4 w-4" aria-hidden="true" />
+                <span className="hidden sm:inline">Save</span>
+              </button>
 
-          {/* Admin Delete Action */}
-          {isAdmin && onDelete && (
-            <button
-              type="button"
-              onClick={() => onDelete(photo)}
-              aria-label="Delete wedding photo"
-              className="flex items-center gap-1.5 rounded-full bg-red-600/80 px-3 py-1.5 text-xs text-white hover:bg-red-700 transition active:scale-95"
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-              <span>Delete</span>
-            </button>
+              {/* Admin Delete Action with Inline Confirmation */}
+              {isAdmin && onDelete && (
+                confirmDelete ? (
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => onDelete(photo)}
+                      className="flex min-h-11 items-center gap-1.5 rounded-full bg-red-600 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-red-700 active:scale-95"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Confirm delete</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDelete(false)}
+                      className="min-h-11 rounded-full bg-white/15 px-3 py-2 text-xs text-white transition-colors hover:bg-white/25"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDelete(true)}
+                    aria-label="Delete wedding photo"
+                    className="flex min-h-11 items-center gap-1.5 rounded-full bg-red-600/85 px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-red-700 active:scale-95"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Delete</span>
+                  </button>
+                )
+              )}
+
+              {/* Close Button */}
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Close photo preview"
+                className="flex h-11 w-11 items-center justify-center rounded-full bg-white/20 text-white transition-colors hover:bg-white/30 active:scale-95"
+              >
+                <X className="h-5 w-5" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+
+          {/* Main Image Container */}
+          <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden p-2 sm:p-6">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={publicUrl}
+              alt={photo.caption || "Wedding guest moment"}
+              className="max-h-full max-w-full rounded-lg object-contain shadow-2xl"
+            />
+          </div>
+
+          {/* Caption Bar (if present) */}
+          {photo.caption && (
+            <div className="z-10 bg-gradient-to-t from-black/80 to-transparent p-4 text-center font-serif text-base italic text-white/95">
+              “{photo.caption}”
+            </div>
           )}
-
-          {/* Close Button */}
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close photo preview"
-            className="rounded-full bg-white/20 p-2 text-white hover:bg-white/30 transition active:scale-95"
-          >
-            <X className="h-5 w-5" />
-          </button>
-        </div>
-      </div>
-
-      {/* Main Image Container */}
-      <div
-        className="relative flex-1 flex items-center justify-center p-2 sm:p-6 overflow-hidden cursor-zoom-out"
-        onClick={onClose}
-      >
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={publicUrl}
-          alt={photo.caption || "Wedding guest moment"}
-          onClick={(e) => e.stopPropagation()}
-          className="max-h-full max-w-full object-contain rounded-lg shadow-2xl cursor-default"
-        />
-      </div>
-
-      {/* Caption Bar (if present) */}
-      {photo.caption && (
-        <div className="p-4 bg-gradient-to-t from-black/80 to-transparent text-center text-white/90 text-sm font-serif italic z-10">
-          “{photo.caption}”
         </div>
       )}
-    </div>
+    </dialog>
   );
 }

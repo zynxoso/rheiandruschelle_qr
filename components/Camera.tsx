@@ -8,7 +8,6 @@ import {
   ArrowLeft,
   AlertCircle,
   ImageUp,
-  Sparkles,
   RotateCcw,
   UploadCloud,
   CheckCircle2,
@@ -640,39 +639,42 @@ export function Camera({
       <div className="absolute top-0 left-0 right-0 z-20 flex items-center justify-between p-4 bg-gradient-to-b from-black/80 via-black/40 to-transparent">
         <Link
           href={`/e/${eventCode}`}
-          className="flex items-center gap-1.5 rounded-full bg-white/15 backdrop-blur-md px-3 py-1.5 text-xs text-white hover:bg-white/25 transition"
+          className="flex min-h-11 items-center gap-1.5 rounded-full bg-black/55 px-3.5 py-2 text-xs font-medium text-white hover:bg-black/75 transition-colors"
         >
-          <ArrowLeft className="h-4 w-4" />
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           <span>Home</span>
         </Link>
 
         {/* Couple Heading */}
         <div className="flex flex-col items-center text-center">
-          <span className="font-serif text-lg sm:text-xl tracking-wider text-ivory">
+          <h1 className="font-serif text-lg sm:text-xl tracking-wide text-ivory font-normal">
             {coupleNames}
-          </span>
-          <span className="text-[10px] uppercase tracking-widest text-pale flex items-center gap-1">
-            <Sparkles className="h-2.5 w-2.5" />
-            Live Guest Camera
+          </h1>
+          <span className="text-xs text-pale">
+            Guest camera
           </span>
         </div>
 
         {/* Gallery Link with Upload Counter */}
         <Link
           href={`/e/${eventCode}/gallery`}
-          className="flex items-center gap-1.5 rounded-full bg-deep px-3 py-1.5 text-xs text-white shadow-sm hover:bg-forest transition"
+          className="flex min-h-11 items-center gap-1.5 rounded-full bg-deep px-3.5 py-2 text-xs font-medium text-white shadow-sm hover:bg-forest transition-colors"
         >
-          <Images className="h-3.5 w-3.5" />
+          <Images className="h-3.5 w-3.5" aria-hidden="true" />
           <span>Gallery{uploadedCount > 0 ? ` (${uploadedCount})` : ""}</span>
         </Link>
       </div>
 
       {/* Success Notification Banner */}
       {showSuccessToast && (
-        <div className="absolute top-16 left-4 right-4 z-40 flex items-center justify-center animate-in slide-in-from-top-4 duration-300">
+        <div
+          role="status"
+          aria-live="polite"
+          className="absolute top-16 left-4 right-4 z-40 flex items-center justify-center"
+        >
           <div className="flex items-center gap-2 rounded-full bg-deep px-4 py-2 text-xs font-semibold text-white shadow-xl">
-            <CheckCircle2 className="h-4 w-4" />
-            <span>Photo added! Ready for next shot.</span>
+            <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+            <span>Photo added. Ready for next shot.</span>
           </div>
         </div>
       )}
@@ -704,32 +706,32 @@ export function Camera({
           }`}
         />
 
-        {/* Viewfinder Guides (when live feed is active) */}
+        {/* Viewfinder Guides (cleared below the top bar) */}
         {cameraStatus === "live" && (
-          <div className="pointer-events-none absolute inset-8 border border-white/20 rounded-2xl">
-            <div className="absolute -top-1 -left-1 w-4 h-4 border-t-2 border-l-2 border-white/70" />
-            <div className="absolute -top-1 -right-1 w-4 h-4 border-t-2 border-r-2 border-white/70" />
-            <div className="absolute -bottom-1 -left-1 w-4 h-4 border-b-2 border-l-2 border-white/70" />
-            <div className="absolute -bottom-1 -right-1 w-4 h-4 border-b-2 border-r-2 border-white/70" />
+          <div className="pointer-events-none absolute inset-x-6 top-20 bottom-6 border border-pale/25 rounded-2xl">
+            <div className="absolute -top-1 -left-1 w-4 h-4 border-t-2 border-l-2 border-ivory/75" />
+            <div className="absolute -top-1 -right-1 w-4 h-4 border-t-2 border-r-2 border-ivory/75" />
+            <div className="absolute -bottom-1 -left-1 w-4 h-4 border-b-2 border-l-2 border-ivory/75" />
+            <div className="absolute -bottom-1 -right-1 w-4 h-4 border-b-2 border-r-2 border-ivory/75" />
           </div>
         )}
 
         {/* Starting Camera Overlay */}
         {cameraStatus === "starting" && !capturedPreviewUrl && (
-          <div className="absolute inset-0 z-10 flex flex-col items-center justify-center text-center p-6 gap-4 bg-black/80">
-            <Loader2 className="h-8 w-8 animate-spin text-pale" />
+          <div className="absolute inset-0 z-10 flex flex-col items-center justify-center text-center p-6 gap-4 bg-black/85">
+            <Loader2 className="h-8 w-8 animate-spin motion-reduce:animate-none text-pale" aria-hidden="true" />
             <div className="flex flex-col gap-1">
-              <span className="font-serif text-lg text-ivory">Starting Camera…</span>
-              <span className="text-xs text-white/65">
+              <span className="font-serif text-lg text-ivory">Starting camera…</span>
+              <span className="text-xs text-white/75">
                 Allow camera access if prompted
               </span>
             </div>
             <button
               type="button"
               onClick={() => nativeCameraInputRef.current?.click()}
-              className="mt-2 inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/10 px-4 py-2 text-xs font-medium text-white hover:bg-white/20 active:scale-95 transition"
+              className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-full border border-white/25 bg-white/15 px-4 py-2 text-xs font-medium text-white hover:bg-white/25 active:scale-95 transition-colors"
             >
-              <CameraIcon className="h-3.5 w-3.5" />
+              <CameraIcon className="h-4 w-4" aria-hidden="true" />
               <span>Use Phone Camera Instead</span>
             </button>
           </div>
@@ -806,26 +808,26 @@ export function Camera({
 
         {/* Captured Photo Preview Overlay (Rendered directly on top without unmounting video) */}
         {capturedPreviewUrl && (
-          <div className="absolute inset-0 z-30 flex flex-col bg-black text-white animate-in fade-in duration-200">
+          <div className="absolute inset-0 z-30 flex flex-col bg-[#161c17] text-ivory">
             {/* Overlay Header */}
-            <div className="absolute top-0 left-0 right-0 z-20 flex items-center justify-between p-4 bg-gradient-to-b from-black/80 via-black/40 to-transparent">
+            <div className="relative z-20 flex shrink-0 items-center justify-between px-4 pt-4 pb-2 border-b border-pale/15">
               <div className="flex flex-col">
                 <span className="font-serif text-lg tracking-wide text-ivory">Preview Moment</span>
-                <span className="text-[11px] text-pale tracking-wider uppercase">Ready to share</span>
+                <span className="text-xs text-pale">{coupleNames} album</span>
               </div>
 
               <button
                 type="button"
                 onClick={handleRetake}
                 disabled={isUploading}
-                className="rounded-full bg-white/20 px-3 py-1 text-xs text-white hover:bg-white/30"
+                className="min-h-11 rounded-full bg-white/10 border border-pale/25 px-4 py-2 text-xs font-medium text-ivory hover:bg-white/20 transition-colors"
               >
                 Cancel
               </button>
             </div>
 
             {/* Let tall photos shrink into the space above the controls. */}
-            <div className="relative min-h-0 flex-1 overflow-hidden p-2">
+            <div className="relative min-h-0 flex-1 overflow-hidden p-3 flex items-center justify-center">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={capturedPreviewUrl}
@@ -835,7 +837,7 @@ export function Camera({
 
               {/* Progress Overlay */}
               {isUploading && (
-                <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+                <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/70 p-4">
                   <UploadProgress
                     progress={uploadProgress}
                     statusText={uploadStatus}
@@ -846,7 +848,7 @@ export function Camera({
             </div>
 
             {/* Bottom Controls */}
-            <div className="relative z-20 flex shrink-0 flex-col gap-3 px-4 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))] bg-black">
+            <div className="relative z-20 flex shrink-0 flex-col gap-3 border-t border-pale/15 px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] bg-[#161c17]">
               {/* Caption Input */}
               {!isUploading && (
                 <div className="max-w-md mx-auto w-full">
@@ -854,9 +856,10 @@ export function Camera({
                     type="text"
                     value={caption}
                     onChange={(e) => setCaption(e.target.value)}
+                    aria-label="Photo caption (optional)"
                     placeholder="Add a caption (optional)"
                     maxLength={120}
-                    className="w-full select-text rounded-full bg-white/15 border border-white/25 px-4 py-2 text-base text-white placeholder-white/60 focus:outline-none focus:ring-2 focus:ring-deep"
+                    className="w-full select-text rounded-full bg-white/15 border border-white/25 px-4 py-2.5 text-base text-white placeholder-white/65 focus:outline-none focus:ring-2 focus:ring-deep"
                   />
                 </div>
               )}
@@ -864,7 +867,7 @@ export function Camera({
               {/* Error Alert */}
               {uploadError && (
                 <div role="alert" className="flex items-start gap-2 max-w-md mx-auto w-full max-h-[20dvh] overflow-y-auto break-words p-3 bg-red-900/85 border border-red-500/50 rounded-xl text-xs text-red-200">
-                  <AlertCircle className="h-4 w-4 shrink-0 text-red-300" />
+                  <AlertCircle className="h-4 w-4 shrink-0 text-red-300" aria-hidden="true" />
                   <span>{uploadError}</span>
                 </div>
               )}
@@ -875,9 +878,9 @@ export function Camera({
                   type="button"
                   onClick={handleRetake}
                   disabled={isUploading}
-                  className="flex-1 flex items-center justify-center gap-2 py-3 px-5 rounded-full border border-white/40 bg-white/10 backdrop-blur-md text-white font-medium text-sm tracking-wider uppercase transition active:scale-95 disabled:opacity-50 hover:bg-white/20"
+                  className="flex-1 flex min-h-11 items-center justify-center gap-2 py-3 px-5 rounded-full border border-white/35 bg-white/10 text-white font-medium text-sm transition-colors active:scale-95 disabled:opacity-50 hover:bg-white/20"
                 >
-                  <RotateCcw className="h-4 w-4" />
+                  <RotateCcw className="h-4 w-4" aria-hidden="true" />
                   <span>Retake</span>
                 </button>
 
@@ -885,9 +888,9 @@ export function Camera({
                   type="button"
                   onClick={handleUpload}
                   disabled={isUploading}
-                  className="flex-1 flex items-center justify-center gap-2 py-3 px-5 rounded-full bg-deep text-white font-semibold text-sm tracking-wider uppercase shadow-lg shadow-deep/40 transition active:scale-95 disabled:opacity-50 hover:bg-forest"
+                  className="flex-1 flex min-h-11 items-center justify-center gap-2 py-3 px-5 rounded-full bg-deep text-white font-semibold text-sm shadow-lg shadow-deep/40 transition-colors active:scale-95 disabled:opacity-50 hover:bg-forest"
                 >
-                  <UploadCloud className="h-4 w-4" />
+                  <UploadCloud className="h-4 w-4" aria-hidden="true" />
                   <span>{isUploading ? "Sharing…" : "Share"}</span>
                 </button>
               </div>
@@ -903,11 +906,11 @@ export function Camera({
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            title="Upload existing photo"
-            className="flex flex-col items-center gap-1 rounded-full p-3 bg-white/15 backdrop-blur-md text-white/90 hover:bg-white/25 active:scale-90 transition"
+            aria-label="Upload existing photo from gallery"
+            className="flex min-h-12 min-w-12 flex-col items-center justify-center gap-1 rounded-full p-3 bg-white/15 text-white hover:bg-white/25 active:scale-95 transition-colors"
           >
-            <ImageUp className="h-5 w-5" />
-            <span className="text-[10px] tracking-wide">Gallery</span>
+            <ImageUp className="h-5 w-5" aria-hidden="true" />
+            <span className="text-xs">Gallery</span>
           </button>
 
           {/* Large Shutter Button */}
@@ -921,11 +924,11 @@ export function Camera({
           <button
             type="button"
             onClick={toggleFacingMode}
-            title="Flip camera"
-            className="flex flex-col items-center gap-1 rounded-full p-3 bg-white/15 backdrop-blur-md text-white/90 hover:bg-white/25 active:scale-90 transition"
+            aria-label="Flip camera"
+            className="flex min-h-12 min-w-12 flex-col items-center justify-center gap-1 rounded-full p-3 bg-white/15 text-white hover:bg-white/25 active:scale-95 transition-colors"
           >
-            <RefreshCw className="h-5 w-5" />
-            <span className="text-[10px] tracking-wide">Flip</span>
+            <RefreshCw className="h-5 w-5" aria-hidden="true" />
+            <span className="text-xs">Flip</span>
           </button>
         </div>
       )}

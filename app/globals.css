@@ -15,9 +15,10 @@
 }
 
 @layer base {
-  body { background: var(--color-ivory); color: var(--color-forest); font-family: var(--font-sans); }
+  body { background: var(--color-ivory); color: var(--color-forest); font-family: var(--font-sans); accent-color: var(--color-deep); caret-color: var(--color-deep); }
+  ::selection { background: var(--color-blush); color: var(--color-forest); }
   button:enabled { cursor: pointer; }
-  :focus-visible { outline: 2px solid var(--color-olive); outline-offset: 4px; }
+  :focus-visible { outline: 2px solid var(--color-deep); outline-offset: 4px; }
 }
 
 .stationery {
@@ -67,7 +68,7 @@
   letter-spacing: -.055em;
   justify-self: start;
 }
-.monogram span { font-size: .65em; color: var(--color-olive); padding: 0 .1em; }
+.monogram span { font-size: .65em; color: var(--color-deep); padding: 0 .1em; }
 .album-header nav { display: flex; gap: clamp(2rem, 4vw, 4rem); }
 .album-header nav a, .qr-trigger, .details-trigger {
   font-size: .84rem;
@@ -157,11 +158,11 @@
   font-size: .91rem;
   letter-spacing: .025em;
   font-weight: 600;
-  transition: background .3s, transform .3s;
+  transition: background-color .2s;
 }
 .album-actions svg { width: 19px; stroke-width: 1.55; }
 .album-actions a:first-child { background: var(--color-deep); border-color: var(--color-deep); color: var(--color-ivory); }
-.album-actions a:hover { transform: translateY(-2px); background: var(--color-pale); }
+.album-actions a:hover { background: var(--color-pale); }
 .album-actions a:first-child:hover { background: var(--color-forest); }
 .details-trigger { margin-top: 2.5svh; padding: 10px; font-size: .78rem; color: var(--color-deep); }
 .envelope {

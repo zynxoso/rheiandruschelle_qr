@@ -1,10 +1,9 @@
 "use client";
 
-import React, { useEffect, useState, useTransition } from "react";
-import Image from "next/image";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { wedding } from "@/lib/brand";
-import { Camera, Sparkles, RefreshCw, AlertCircle } from "lucide-react";
+import { Camera, RefreshCw, AlertCircle } from "lucide-react";
 import { createClient, getPhotoPublicUrl } from "@/lib/supabase/client";
 import { PhotoLightbox } from "@/components/PhotoLightbox";
 import type { Photo } from "@/types/database";
@@ -28,11 +27,13 @@ export function Gallery({
   const [selectedPhoto, setSelectedPhoto] = useState<Photo | null>(null);
   const [isLoading, setIsLoading] = useState(initialPhotos.length === 0);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [newPhotoIds, setNewPhotoIds] = useState<Set<string>>(new Set());
 
   // Fetch photos from Supabase
   const fetchPhotos = React.useCallback(async () => {
     setIsRefreshing(true);
+    setLoadError(null);
     const supabase = createClient();
 
     const { data, error } = await supabase
@@ -42,7 +43,9 @@ export function Gallery({
       .is("deleted_at", null)
       .order("created_at", { ascending: false });
 
-    if (!error && data) {
+    if (error) {
+      setLoadError("Could not load photos right now. Check your connection and try again.");
+    } else if (data) {
       setPhotos(data);
     }
     setIsLoading(false);
@@ -144,26 +147,23 @@ export function Gallery({
   };
 
   return (
-    <div className="relative w-full max-w-6xl mx-auto px-4 py-8 sm:px-6 sm:py-12">
+    <div className="relative w-full max-w-6xl mx-auto px-4 py-6 sm:px-6 sm:py-10">
       {/* Gallery Heading */}
-      <div className="flex flex-col items-center text-center mb-10">
-        <span className="font-serif text-sm tracking-widest text-deep uppercase font-semibold">
-          {coupleNames}
-        </span>
-        <h1 className="font-serif text-5xl sm:text-6xl text-forest mt-2 tracking-tight font-normal">
-          Our Wedding Album
+      <div className="flex flex-col items-center text-center mb-8">
+        <h1 className="font-serif text-4xl sm:text-6xl text-forest tracking-tight font-normal">
+          {coupleNames} Album
         </h1>
-        <p className="font-serif italic text-xl text-muted mt-2">
+        <p className="font-serif italic text-lg sm:text-xl text-muted mt-1.5">
           Moments captured by our guests
         </p>
 
-        {/* Action Controls & Live Indicator */}
-        <div className="flex items-center gap-3 mt-6">
+        {/* Action Controls */}
+        <div className="flex items-center gap-3 mt-5">
           <Link
             href={`/e/${eventCode}/camera`}
-            className="flex items-center gap-2 rounded-full bg-deep px-5 py-2.5 text-xs sm:text-sm font-semibold text-white tracking-wide shadow-md shadow-deep/30 hover:bg-forest active:scale-95 transition"
+            className="flex min-h-11 items-center gap-2 rounded-full bg-deep px-5 py-2.5 text-sm font-semibold text-white hover:bg-forest active:scale-95 transition-colors"
           >
-            <Camera className="h-4 w-4" />
+            <Camera className="h-4 w-4" aria-hidden="true" />
             <span>Take a Photo</span>
           </Link>
 
@@ -171,98 +171,141 @@ export function Gallery({
             type="button"
             onClick={fetchPhotos}
             disabled={isRefreshing}
-            title="Refresh gallery"
-            className="flex items-center gap-1.5 rounded-full border border-pale bg-white/80 px-3.5 py-2.5 text-xs font-medium text-forest hover:bg-white active:scale-95 transition"
+            aria-label="Refresh gallery"
+            className="flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-full border border-pale bg-paper px-4 py-2.5 text-sm font-medium text-forest hover:bg-white active:scale-95 transition-colors disabled:opacity-60"
           >
-            <RefreshCw className={`h-3.5 w-3.5 ${isRefreshing ? "animate-spin text-deep" : ""}`} />
+            <RefreshCw
+              className={`h-4 w-4 ${isRefreshing ? "animate-spin motion-reduce:animate-none text-deep" : ""}`}
+              aria-hidden="true"
+            />
             <span className="hidden sm:inline">Refresh</span>
           </button>
-
-          {/* Realtime Live Pulse Badge */}
-          <div className="flex items-center gap-1.5 rounded-full bg-deep/15 px-3 py-1.5 text-[11px] font-medium text-deep">
-            <span className="h-2 w-2 rounded-full bg-deep animate-pulse" />
-            <span>Live Sync</span>
-          </div>
         </div>
+
+        {loadError && photos.length > 0 && (
+          <div
+            role="alert"
+            className="mt-4 inline-flex items-center gap-2 rounded-full border border-red-300 bg-paper px-4 py-2 text-xs text-red-800"
+          >
+            <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>{loadError}</span>
+          </div>
+        )}
       </div>
 
       {/* Loading Skeleton */}
       {isLoading ? (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 sm:gap-4">
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 sm:gap-4" aria-busy="true">
           {Array.from({ length: 8 }).map((_, i) => (
             <div
               key={i}
-              className="aspect-[3/4] rounded-2xl bg-pale animate-pulse border border-pale/50"
+              className="aspect-[3/4] rounded-2xl bg-pale border border-pale/50"
             />
           ))}
         </div>
+      ) : loadError && photos.length === 0 ? (
+        /* Error State */
+        <div
+          role="alert"
+          className="flex flex-col items-center justify-center text-center py-12 px-6 bg-paper rounded-3xl border border-pale max-w-md mx-auto"
+        >
+          <div className="h-14 w-14 rounded-full bg-blush flex items-center justify-center text-forest mb-4">
+            <AlertCircle className="h-7 w-7" aria-hidden="true" />
+          </div>
+          <h2 className="font-serif text-2xl text-forest">
+            Could not load the album
+          </h2>
+          <p className="text-sm text-muted mt-2 max-w-xs">
+            {loadError}
+          </p>
+          <button
+            type="button"
+            onClick={fetchPhotos}
+            className="mt-6 inline-flex min-h-11 items-center gap-2 rounded-full bg-deep px-6 py-2.5 text-sm font-semibold text-white hover:bg-forest active:scale-95 transition-colors"
+          >
+            <RefreshCw className="h-4 w-4" aria-hidden="true" />
+            <span>Try again</span>
+          </button>
+        </div>
       ) : photos.length === 0 ? (
         /* Empty State */
-        <div className="flex flex-col items-center justify-center text-center py-16 px-4 bg-white/60 backdrop-blur-sm rounded-3xl border border-pale/70 shadow-sm max-w-lg mx-auto">
-          <div className="h-16 w-16 rounded-full bg-blush flex items-center justify-center text-deep mb-4">
-            <Camera className="h-8 w-8" />
+        <div className="flex flex-col items-center justify-center text-center py-14 px-6 bg-paper rounded-3xl border border-pale max-w-md mx-auto">
+          <div className="h-14 w-14 rounded-full bg-blush flex items-center justify-center text-deep mb-4">
+            <Camera className="h-7 w-7" aria-hidden="true" />
           </div>
-          <h3 className="font-serif text-2xl text-forest">
-            No memories captured yet
-          </h3>
-          <p className="font-serif italic text-sm text-muted mt-2 max-w-xs">
+          <h2 className="font-serif text-2xl text-forest">
+            No photos yet
+          </h2>
+          <p className="font-serif italic text-base text-muted mt-2 max-w-xs">
             Share the first photo from our day.
           </p>
           <Link
             href={`/e/${eventCode}/camera`}
-            className="mt-6 inline-flex items-center gap-2 rounded-full bg-deep px-6 py-3 text-sm font-semibold text-white shadow-md shadow-deep/30 hover:bg-forest active:scale-95 transition"
+            className="mt-6 inline-flex min-h-11 items-center gap-2 rounded-full bg-deep px-6 py-3 text-sm font-semibold text-white hover:bg-forest active:scale-95 transition-colors"
           >
-            <Camera className="h-4 w-4" />
+            <Camera className="h-4 w-4" aria-hidden="true" />
             <span>Open Camera</span>
           </Link>
         </div>
       ) : (
-        /* Responsive Masonry Photo Grid */
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 sm:gap-4">
+        /* Responsive Photo Album Grid (centered when only a few photos exist) */
+        <div
+          className={
+            photos.length < 4
+              ? "flex flex-wrap justify-center gap-4 sm:gap-5"
+              : "grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4 sm:gap-5"
+          }
+        >
           {photos.map((photo) => {
             const isNew = newPhotoIds.has(photo.id);
             const publicUrl = getPhotoPublicUrl(photo.storage_path);
+            const timeLabel = new Date(photo.created_at).toLocaleTimeString([], {
+              hour: "2-digit",
+              minute: "2-digit",
+            });
 
             return (
-              <div
+              <button
                 key={photo.id}
+                type="button"
                 onClick={() => setSelectedPhoto(photo)}
-                className={`group relative aspect-[3/4] cursor-pointer overflow-hidden rounded-2xl bg-pale border border-pale/80 shadow-sm transition-all duration-300 hover:shadow-lg hover:-translate-y-0.5 active:scale-[0.98] ${
-                  isNew ? "ring-2 ring-deep animate-in zoom-in-95 duration-500" : ""
-                }`}
+                aria-label={
+                  photo.caption
+                    ? `Open photo: ${photo.caption}`
+                    : `Open wedding photo taken at ${timeLabel}`
+                }
+                className={`group relative flex flex-col overflow-hidden rounded-2xl bg-paper border border-pale p-2 text-left shadow-sm transition-[border-color,box-shadow] duration-200 hover:border-olive hover:shadow-md active:scale-[0.99] ${
+                  photos.length < 4 ? "w-[calc(50%-0.5rem)] sm:w-64" : "w-full"
+                } ${isNew ? "ring-2 ring-deep" : ""}`}
               >
-                {/* Image */}
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={publicUrl}
-                  alt={photo.caption || "Wedding memory"}
-                  loading="lazy"
-                  className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                />
+                <div className="relative aspect-[3/4] w-full overflow-hidden rounded-xl bg-pale">
+                  {/* Image */}
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={publicUrl}
+                    alt={photo.caption || "Wedding memory"}
+                    loading="lazy"
+                    className="h-full w-full object-cover"
+                  />
 
-                {/* Just Uploaded Badge */}
-                {isNew && (
-                  <div className="absolute top-2 left-2 z-10 flex items-center gap-1 rounded-full bg-deep text-white px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider shadow">
-                    <Sparkles className="h-2.5 w-2.5" />
-                    <span>Just Added</span>
-                  </div>
-                )}
-
-                {/* Hover / Touch Gradient Overlay */}
-                <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex flex-col justify-end p-3 text-white">
-                  {photo.caption && (
-                    <p className="text-xs font-serif italic line-clamp-2 drop-shadow">
-                      “{photo.caption}”
-                    </p>
+                  {/* Just Uploaded Badge */}
+                  {isNew && (
+                    <span className="absolute top-2 left-2 z-10 rounded-full bg-deep text-white px-2.5 py-0.5 text-xs font-semibold shadow">
+                      New
+                    </span>
                   )}
-                  <span className="text-[10px] text-white/80 mt-1 font-sans">
-                    {new Date(photo.created_at).toLocaleTimeString([], {
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    })}
+                </div>
+
+                {/* Printed-album caption & timestamp footer (always readable on touch and keyboard) */}
+                <div className="flex items-baseline justify-between gap-2 px-1 pt-2 pb-0.5">
+                  <p className="min-w-0 truncate font-serif italic text-sm text-forest">
+                    {photo.caption || "Guest moment"}
+                  </p>
+                  <span className="shrink-0 font-sans text-xs tabular-nums text-muted">
+                    {timeLabel}
                   </span>
                 </div>
-              </div>
+              </button>
             );
           })}
         </div>
