@@ -1,8 +1,9 @@
-import React from "react";
+import type { Viewport } from "next";
 import { notFound } from "next/navigation";
-import { Camera } from "@/components/Camera";
 import { getEventByCode } from "@/lib/events";
 import { CameraRedirectWrapper } from "./CameraRedirectWrapper";
+
+export const viewport: Viewport = { interactiveWidget: "resizes-content" };
 
 interface PageProps {
   params: Promise<{ eventCode: string }>;

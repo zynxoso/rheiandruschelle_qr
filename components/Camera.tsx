@@ -451,13 +451,13 @@ export function Camera({
               </button>
             </div>
 
-            {/* Image Preview Canvas */}
-            <div className="relative flex-1 w-full h-full flex items-center justify-center p-2">
+            {/* Let tall photos shrink into the space above the controls. */}
+            <div className="relative min-h-0 flex-1 overflow-hidden p-2">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={capturedPreviewUrl}
                 alt="Captured wedding moment preview"
-                className="max-h-full max-w-full object-contain rounded-xl"
+                className="h-full w-full object-contain rounded-xl"
               />
 
               {/* Progress Overlay */}
@@ -473,7 +473,7 @@ export function Camera({
             </div>
 
             {/* Bottom Controls */}
-            <div className="relative z-20 flex flex-col gap-3 p-4 bg-gradient-to-t from-black/90 via-black/70 to-transparent pb-8">
+            <div className="relative z-20 flex shrink-0 flex-col gap-3 px-4 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))] bg-black">
               {/* Caption Input */}
               {!isUploading && (
                 <div className="max-w-md mx-auto w-full">
@@ -481,23 +481,23 @@ export function Camera({
                     type="text"
                     value={caption}
                     onChange={(e) => setCaption(e.target.value)}
-                    placeholder="Add a loving message or note (optional)..."
+                    placeholder="Add a caption (optional)"
                     maxLength={120}
-                    className="w-full rounded-full bg-white/15 border border-white/25 px-4 py-2 text-sm text-white placeholder-white/60 focus:outline-none focus:ring-2 focus:ring-deep"
+                    className="w-full rounded-full bg-white/15 border border-white/25 px-4 py-2 text-base text-white placeholder-white/60 focus:outline-none focus:ring-2 focus:ring-deep"
                   />
                 </div>
               )}
 
               {/* Error Alert */}
               {uploadError && (
-                <div className="flex items-center gap-2 max-w-md mx-auto w-full p-3 bg-red-900/85 border border-red-500/50 rounded-xl text-xs text-red-200">
+                <div role="alert" className="flex items-start gap-2 max-w-md mx-auto w-full max-h-[20dvh] overflow-y-auto break-words p-3 bg-red-900/85 border border-red-500/50 rounded-xl text-xs text-red-200">
                   <AlertCircle className="h-4 w-4 shrink-0 text-red-300" />
                   <span>{uploadError}</span>
                 </div>
               )}
 
-              {/* Action Buttons: RETAKE & UPLOAD */}
-              <div className="flex items-center justify-center gap-4 max-w-md mx-auto w-full">
+              {/* Retake or share to the wedding gallery */}
+              <div className="flex items-center justify-center gap-3 max-w-md mx-auto w-full">
                 <button
                   type="button"
                   onClick={handleRetake}
@@ -515,7 +515,7 @@ export function Camera({
                   className="flex-1 flex items-center justify-center gap-2 py-3 px-5 rounded-full bg-deep text-white font-semibold text-sm tracking-wider uppercase shadow-lg shadow-deep/40 transition active:scale-95 disabled:opacity-50 hover:bg-forest"
                 >
                   <UploadCloud className="h-4 w-4" />
-                  <span>Upload</span>
+                  <span>{isUploading ? "Sharing…" : "Share"}</span>
                 </button>
               </div>
             </div>
